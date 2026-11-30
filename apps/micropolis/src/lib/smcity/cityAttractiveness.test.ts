@@ -9,7 +9,7 @@ import {
 const favourable: CityAttractivenessInputs = {
   climate: { minimumTemperatureC: 14, maximumTemperatureC: 24, rainfallMm: 65, sunshineHours: 190 },
   urbanWellbeing: { climateIndex: 0, severeClimateEvents: [], pollutionQuality: 0.9, natureCoverage: 0.8 },
-  residential: { publicServicesQuality: 0.9, commercialServicesQuality: 0.9, housingAffordability: 0.8, taxRate: 5, employmentAvailability: 0.9 },
+  residential: { publicServicesQuality: 0.9, commercialServicesQuality: 0.9, taxRate: 5, employmentAvailability: 0.9 },
   commercial: { populationDemand: 0.8, accessibility: 0.9, localSupply: 0.8, importSupply: 0.8 },
   industrial: { laborAvailability: 0.8, marketAccess: 0.9, localDemand: 0.8 },
   agricultural: { affordableLandAvailability: 0.8, foodNeedPressure: 0.9, soilAndWaterQuality: 0.8 }
@@ -20,7 +20,7 @@ describe('monthly city attractiveness', () => {
     const neutral: CityAttractivenessInputs = {
       climate: { minimumTemperatureC: 14, maximumTemperatureC: 24, rainfallMm: 65, sunshineHours: 190 },
       urbanWellbeing: { climateIndex: 0, severeClimateEvents: [], pollutionQuality: 0.5, natureCoverage: 0.5 },
-      residential: { publicServicesQuality: 0.5, commercialServicesQuality: 0.5, housingAffordability: 0.5, taxRate: 5, employmentAvailability: 0.5 },
+      residential: { publicServicesQuality: 0.5, commercialServicesQuality: 0.5, taxRate: 5, employmentAvailability: 0.5 },
       commercial: { populationDemand: 0.5, accessibility: 0.5, localSupply: 0.5, importSupply: 0.5 },
       industrial: { laborAvailability: 0.5, marketAccess: 0.5, localDemand: 0.5 },
       agricultural: { affordableLandAvailability: 0.5, foodNeedPressure: 0.5, soilAndWaterQuality: 0.5 }
