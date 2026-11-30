@@ -3,7 +3,7 @@ param(
     [switch]$Dev,
     [switch]$SkipGitSync,
     [switch]$SkipInstall,
-    [string]$Branch = "smcity/terrain-editor-engine"
+    [string]$Branch = "smcity/city-management-dashboard-v1"
 )
 
 $ErrorActionPreference = "Stop"
@@ -91,24 +91,31 @@ if (-not (Get-Command em++ -ErrorAction SilentlyContinue)) {
     throw "em++ is not available after activating Emscripten."
 }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js was not found." }
-if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) { throw "pnpm was not found." }
+$pnpmCmd = Get-Command pnpm.cmd -ErrorAction SilentlyContinue
+if ($pnpmCmd) {
+    $PnpmCommand = $pnpmCmd.Source
+} else {
+    $pnpmCmd = Get-Command pnpm -ErrorAction SilentlyContinue
+    if (-not $pnpmCmd) { throw "pnpm was not found." }
+    $PnpmCommand = $pnpmCmd.Source
+}
 
 $nodeMajor = [int]((& node -p "process.versions.node.split('.')[0]").Trim())
 if ($nodeMajor -lt 20) { throw "Node.js 20 or later is required (found $nodeMajor)." }
 
 if (-not $SkipInstall) {
-    Invoke-Step "Install locked dependencies" { pnpm install --frozen-lockfile --ignore-scripts --prod=false }
+    Invoke-Step "Install locked dependencies" { & $PnpmCommand install --frozen-lockfile --ignore-scripts --prod=false }
 }
-Invoke-Step "Build C++ engine and WebAssembly assets" { pnpm --filter @micropolis/engine-wasm run build }
-Invoke-Step "Svelte and TypeScript checks" { pnpm --filter micropolis run check }
+Invoke-Step "Build C++ engine and WebAssembly assets" { & $PnpmCommand --filter @micropolis/engine-wasm run build }
+Invoke-Step "Svelte and TypeScript checks" { & $PnpmCommand --filter micropolis run check }
 Invoke-Step "Micropolis tests" {
-    pnpm --filter micropolis run test --exclude cli/entry.smoke.test.ts --exclude src/lib/monorepo.integration.test.ts
+    & $PnpmCommand --filter micropolis run test --exclude cli/entry.smoke.test.ts --exclude src/lib/monorepo.integration.test.ts
 }
-Invoke-Step "Vite production build" { pnpm --filter micropolis exec vite build }
+Invoke-Step "Vite production build" { & $PnpmCommand --filter micropolis exec vite build }
 
 Write-Host "`nAll checks passed: WASM, TypeScript, tests, and production build." -ForegroundColor Green
 if ($Dev) {
     Write-Host "`nStarting the development server (Ctrl+C to stop)." -ForegroundColor Green
-    pnpm --filter micropolis run dev
+    & $PnpmCommand --filter micropolis run dev
     if ($LASTEXITCODE -ne 0) { throw "The development server exited with code $LASTEXITCODE." }
 }
