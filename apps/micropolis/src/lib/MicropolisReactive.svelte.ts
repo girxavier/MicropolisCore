@@ -516,6 +516,8 @@ class MicropolisReactiveCallback {
 		const forecast = forecastWeeks[0];
 		const monthlyRainfallMm = forecastWeeks.reduce((total, week) => total + week.precipitationMm, 0);
 		const monthlySunshineHours = forecastWeeks.reduce((total, week) => total + week.sunshineHours, 0);
+		const monthlyMinimum = forecastWeeks.length ? Math.min(...forecastWeeks.map(week => week.tmin)) : temperatureMin;
+		const monthlyMaximum = forecastWeeks.length ? Math.max(...forecastWeeks.map(week => week.tmax)) : temperatureMax;
 		if (engine && forecast) {
 			const orientations = { ...(scenario.agriculturalMarketOrientations ?? {}) };
 			for (const crop of ['MAR', 'ELE', 'CER', 'VIT']) {
@@ -526,8 +528,8 @@ class MicropolisReactiveCallback {
 			const population = Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20);
 			const conditionsByParcelId = Object.fromEntries(Object.entries(scenario.agriculturalZones).map(([id]) => [id, {
 				month: Math.max(0, Math.min(11, month)), year, rainfallMm: monthlyRainfallMm,
-				sunshineHours: monthlySunshineHours, minimumTemperatureC: climateReady ? temperatureMin : forecast.tmin,
-				maximumTemperatureC: climateReady ? temperatureMax : forecast.tmax
+				sunshineHours: monthlySunshineHours, minimumTemperatureC: monthlyMinimum,
+				maximumTemperatureC: monthlyMaximum
 			}]));
 			agriculturalResult = simulateAgriculturalMonth({
 				scenario, population, foodNeedPerResidentTonnesPerMonth: 0.045,
@@ -569,8 +571,6 @@ class MicropolisReactiveCallback {
 			const cultureCoverage = bounded(engine.churchPop / Math.max(1, population * 0.05));
 			const leisureCoverage = bounded(engine.stadiumPop / Math.max(1, population * 0.08));
 			const publicServicesQuality = (policeQuality + fireQuality + cultureCoverage + leisureCoverage) / 4;
-			const monthlyMinimum = climateReady ? temperatureMin : Math.min(...forecastWeeks.map(week => week.tmin));
-			const monthlyMaximum = climateReady ? temperatureMax : Math.max(...forecastWeeks.map(week => week.tmax));
 			const pressureInputs: CityAttractivenessInputs = {
 				policy: scenario.municipalPolicy,
 				climate: {
