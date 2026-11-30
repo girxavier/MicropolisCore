@@ -516,7 +516,7 @@ class MicropolisReactiveCallback {
 			latestAgriculturalMonth = agriculturalResult;
 		}
 		if (typeof localStorage !== 'undefined') saveScenarioData(scenario);
-		if (advanced !== scenarioBeforeAdvance || agriculturalResult) mapRevision++;
+		if (advanced !== scenarioBeforeAdvance || agriculturalResult) { mapRevision++; zoneLockRevision++; }
 		refreshCityClimateIndex();
 		const current = engine;
 		const key = `${year}-${String(month + 1).padStart(2, '0')}`;
