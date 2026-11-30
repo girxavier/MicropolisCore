@@ -41,6 +41,20 @@ describe('map-derived city climate index', () => {
 		expect(computeMapCityClimateIndex(tiles)).toBeCloseTo(transformRawCityClimateScore(100));
 	});
 
+	it('keeps an unresolved Zone A neutral until its farm type is drawn', () => {
+		const tiles = new Uint16Array(12000);
+		const scenario = {
+			schemaVersion: 1 as const, scenarioId: 'test', updatedAt: '',
+			constructionTypes: {}, monthlyClimateIndices: {}, lockedZones: {},
+			agriculturalZones: {
+				'10,10': { id: '10,10', x: 10, y: 10, level: 0, monthsInStage: 0, specialization: null, productionMode: null }
+			}
+		};
+		const field = computeMapCellClimateIndices(tiles, scenario);
+		expect(field[10 * 100 + 10]).toBe(0);
+		expect(computeMapCityClimateIndex(tiles, scenario)).toBe(0);
+	});
+
 	it('rejects map buffers with the wrong dimensions', () => {
 		expect(() => computeMapCityClimateIndex([750])).toThrow(RangeError);
 	});
