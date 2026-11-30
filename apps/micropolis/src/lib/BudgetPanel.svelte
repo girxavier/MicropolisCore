@@ -1,5 +1,6 @@
 <script lang="ts">
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
+  import { getCivicFacilitySpec } from '$lib/smcity/civicFacilities';
   import { isBudgetPreparationMonth, loadScenarioData, normalizeScenarioId, saveScenarioData, scheduleAnnualBudget } from '$lib/smcity/scenarioData';
 
   let tax = $state(7);
@@ -38,6 +39,21 @@
       culture: activePolicy.municipalBudgetPolicy?.culture ?? 15,
       leisure: activePolicy.municipalBudgetPolicy?.leisure ?? 15
     };
+  });
+  const annualFinance = $derived.by(() => {
+    // Mirrors Micropolis::collectTax(): annual taxFund = totalPop * landValueAverage / 120 * cityTax * FLevels.
+    const level = Math.max(0, Math.min(2, (engine?.gameLevel as unknown as { value: number })?.value ?? 0));
+    const revenueFactor = [1.4, 1.2, 0.8][level];
+    const roadFactor = [0.7, 0.9, 1.2][level];
+    const taxRevenue = Math.floor(((engine?.totalPop ?? 0) * (engine?.landValueAverage ?? 0) / 120) * Number(tax) * revenueFactor);
+    const roadBase = Math.floor(((engine?.roadTotal ?? 0) + (engine?.railTotal ?? 0) * 2) * roadFactor);
+    const policeBase = Math.floor((engine?.policeStationPop ?? 0) * 100);
+    const fireBase = Math.floor((engine?.fireStationPop ?? 0) * 100);
+    const civicMaintenance = Object.values(loadScenarioData(scenarioId).civicFacilities ?? {}).reduce(
+      (sum, facility) => sum + (getCivicFacilitySpec(facility.typeId)?.annualMaintenanceCost ?? 0), 0
+    );
+    const serviceExpenses = Math.floor(roadBase * Number(roads) / 100) + Math.floor(policeBase * Number(police) / 100) + Math.floor(fireBase * Number(fire) / 100);
+    return { taxRevenue, serviceExpenses, civicMaintenance, balance: taxRevenue - serviceExpenses - civicMaintenance };
   });
   const monthLabel = $derived(micropolisReactive.cityMonth === 10 ? 'novembre' : 'décembre');
 
@@ -135,6 +151,14 @@
     <p class="budget-window">Budget en vigueur · Modifications ouvertes uniquement en novembre et décembre.</p>
   {/if}
 
+  <section class="annual-finance" aria-label="Prévision financière annuelle">
+    <h4>Prévision financière annuelle · {editable ? targetYear : micropolisReactive.cityYear}</h4>
+    <div><span>Recettes fiscales estimées</span><strong>{annualFinance.taxRevenue.toLocaleString('fr-FR')} $</strong></div>
+    <div><span>Routes, police et pompiers</span><strong>−{annualFinance.serviceExpenses.toLocaleString('fr-FR')} $</strong></div>
+    <div><span>Entretien des bâtiments civiques</span><strong>−{annualFinance.civicMaintenance.toLocaleString('fr-FR')} $</strong></div>
+    <div class="annual-balance"><span>Solde annuel estimé</span><strong>{annualFinance.balance.toLocaleString('fr-FR')} $</strong></div>
+    <p>Recettes calculées avec la formule fiscale du moteur Micropolis et le taux sélectionné. Les dépenses de services suivent les financements choisis ; les politiques éducation, culture et loisirs sont des orientations, pas encore des prélèvements monétaires autonomes.</p>
+  </section>
   <div class="budget-grid">
     <section>
       <h4>{editable ? `Prévisionnel ${targetYear} · Fiscalité` : 'Fiscalité générale'}</h4>
@@ -183,6 +207,10 @@ h3{margin:0;font-size:16px}.budget-heading p{margin:4px 0;color:#aab8c7}
 .active-budget strong{color:#f0f5dd}
 .budget-rule{padding:10px 12px;border-left:3px solid #7899b8;background:#ffffff0b;color:#c5d2df}
 .budget-window{color:#e5c27b;font-weight:700}
+.annual-finance{margin:12px 0;padding:12px;border:1px solid #536274;border-radius:5px;background:#ffffff08}
+.annual-finance h4{margin-bottom:8px}.annual-finance>div{display:flex;justify-content:space-between;gap:12px;padding:4px 0;color:#b9c8d6}
+.annual-finance strong{color:#f0f5dd;font-variant-numeric:tabular-nums}.annual-finance .annual-balance{margin-top:5px;padding-top:8px;border-top:1px solid #536274;color:#fff;font-weight:800}
+.annual-finance p{margin:8px 0 0;color:#91a5b8;font-size:10px;line-height:1.45}
 .budget-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .budget-grid section,.policies{padding:10px 12px;border:1px solid #394858;border-radius:5px}
 h4{margin:0 0 8px;color:#dcecff;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
