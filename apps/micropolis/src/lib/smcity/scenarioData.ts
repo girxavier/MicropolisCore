@@ -126,6 +126,12 @@ export function createEmptyScenarioData(scenarioId: string): ScenarioData {
   };
 }
 
+/** The current budget remains active until year-end; only November and December prepare the next year. */
+export function isBudgetPreparationMonth(month: number): boolean {
+  if (!Number.isInteger(month) || month < 0 || month > 11) throw new RangeError('Invalid calendar month');
+  return month === 10 || month === 11;
+}
+
 export function scheduleAnnualBudget(data: ScenarioData, budget: PendingAnnualBudget): ScenarioData {
   const allocations = [budget.roads, budget.fire, budget.police, budget.education, budget.culture, budget.leisure];
   if (!Number.isInteger(budget.effectiveYear) || budget.effectiveYear < 2026 ||
