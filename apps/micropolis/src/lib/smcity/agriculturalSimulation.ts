@@ -19,11 +19,15 @@ export interface ParcelAgronomicConditions {
 }
 
 export interface MonthlyAgriculturalSimulationInput {
-  scenario: Pick<ScenarioData, 'agriculturalZones' | 'agriculturalMarketOrientations'>;
+  scenario: Pick<ScenarioData, 'agriculturalZones' | 'agriculturalMarketOrientations'> & Partial<Pick<ScenarioData, 'lockedZones'>>;
   population: number;
   foodNeedPerResidentTonnesPerMonth: number;
   conditionsByParcelId: Record<string, ParcelAgronomicConditions>;
   externalDemandTonnesByType: Record<string, number>;
+  /** Opening reserve carried over from the previous simulated month. */
+  openingFoodStockTonnes?: number;
+  residentialDemand?: number;
+  commercialDemand?: number;
 }
 
 export interface MonthlyAgriculturalSimulation {
@@ -33,6 +37,9 @@ export interface MonthlyAgriculturalSimulation {
   soilFertilityByParcel: Record<string, number>;
   /** Sum of the relative parcel pollution points for this simulated month. */
   totalAgriculturalPollutionPoints: number;
+  openingFoodStockTonnes: number;
+  closingFoodStockTonnes: number;
+  agriculturalDemand: AgriculturalDemandResult;
 }
 
 /**
@@ -67,7 +74,8 @@ export function simulateAgriculturalMonth(
       maximumTemperatureC: conditions.maximumTemperatureC,
       soilFertility,
       activityAgeMonths: parcel.activityAgeMonths ?? 0,
-      soilRecoveryActive: parcel.soilRecoveryActive ?? false
+      soilRecoveryActive: parcel.soilRecoveryActive ?? false,
+      developmentLocked: input.scenario.lockedZones?.[parcelId] === true
     });
 
     parcelYields[parcelId] = yieldResult;
