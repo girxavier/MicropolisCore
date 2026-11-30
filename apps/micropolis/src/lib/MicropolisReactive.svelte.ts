@@ -16,6 +16,7 @@ import { computeAnnualCityClimateIndex, computeMapCellTemperatures, computeMapCi
 import { advanceAgriculturalDevelopment, changeAgriculturalAssignment, getAnnualClimateIndices, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
 import { resolveConstructionTypeFromTileId } from './smcity/constructionCatalog';
 import { simulateAgriculturalMonth, persistAgriculturalMonthResult, type MonthlyAgriculturalSimulation } from './smcity/agriculturalSimulation';
+import { applyMonthlyCityPressureModifiers, calculateMonthlyCityPressureModifiers, type CityAttractivenessInputs, type CityPressureModifiers } from './smcity/cityAttractiveness';
 import {
 	dismissClimatePublication as dismissStoredClimatePublication,
 	loadClimatePublicationState,
@@ -103,6 +104,9 @@ let climatePublicationRevision = $state(0);
 let localClimateTemperatures: Float32Array | null = null;
 let zoneLockRevision = $state(0);
 let demandA = $state(0);
+const ZERO_PRESSURE_MODIFIERS: CityPressureModifiers = { residential: 0, commercial: 0, industrial: 0, agricultural: 0 };
+let monthlyPressureModifiers = $state<CityPressureModifiers>({ ...ZERO_PRESSURE_MODIFIERS });
+let appliedPressureModifiers = $state<CityPressureModifiers>({ ...ZERO_PRESSURE_MODIFIERS });
 let latestAgriculturalMonth = $state<MonthlyAgriculturalSimulation | null>(null);
 let monthlyCityHistory = $state<Array<{ key: string; year: number; month: number; rPressure: number; cPressure: number; iPressure: number; aPressure: number; rActivity: number; cActivity: number; iActivity: number; population: number; pollution: number; treasury: number; temperature: number | null; climateIndex: number | null; sunshine: number | null; localProductionTonnes: number; importsTonnes: number; productionMAR: number; productionELE: number; productionCER: number; productionVIT: number; harvestDate: string | null }>>([]);
 let statisticsModalRequested = $state(false);
@@ -323,6 +327,8 @@ class MicropolisReactiveCallback {
 
 	didLoadCity(_micropolis: Micropolis | null, _callbackVal: unknown, _filename: string): void {
 		monthlyCityHistory = loadCityHistory(_filename);
+		monthlyPressureModifiers = { ...loadScenarioData(_filename).monthlyPressureModifiers ?? ZERO_PRESSURE_MODIFIERS };
+		appliedPressureModifiers = { ...monthlyPressureModifiers };
 		latestAgriculturalMonth = null;
 		demandA = monthlyCityHistory.at(-1)?.aPressure ?? 0;
 		syncFromEngine();
@@ -332,7 +338,10 @@ class MicropolisReactiveCallback {
 	}
 
 	didLoadScenario(_micropolis: Micropolis | null, _callbackVal: unknown, _name: string, _fname: string): void {
-		monthlyCityHistory = loadCityHistory(_fname || _name);
+		const scenarioId = _fname || _name;
+		monthlyCityHistory = loadCityHistory(scenarioId);
+		monthlyPressureModifiers = { ...loadScenarioData(scenarioId).monthlyPressureModifiers ?? ZERO_PRESSURE_MODIFIERS };
+		appliedPressureModifiers = { ...monthlyPressureModifiers };
 		latestAgriculturalMonth = null;
 		demandA = monthlyCityHistory.at(-1)?.aPressure ?? 0;
 		syncFromEngine();
@@ -481,7 +490,7 @@ class MicropolisReactiveCallback {
 		const engine = attachedSimulator?.micropolis;
 		let scenario = loadScenarioData(scenarioId);
 		const scenarioBeforeAdvance = scenario;
-		const advanced = advanceAgriculturalDevelopment(scenario);
+		const advanced = advanceAgriculturalDevelopment(scenario, demandA);
 		if (advanced !== scenarioBeforeAdvance) scenario = advanced;
 
 		// Run the agricultural economy exactly once per real Micropolis month.
