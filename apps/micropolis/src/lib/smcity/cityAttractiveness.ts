@@ -24,9 +24,13 @@ export interface CityAttractivenessInputs {
   climate: MonthlyCityClimate;
   policy?: MunicipalPolicy;
   residential: {
+    /** Actual public-service coverage and operating quality, normalized to 0..1. */
     publicServicesQuality: number;
+    /** Availability and supply quality of shops and everyday services, including food. */
+    commercialServicesQuality: number;
     housingAffordability: number;
-    taxAffordability: number;
+    /** Current local tax rate in percentage points (0..20). */
+    taxRate: number;
   };
   commercial: {
     populationDemand: number;
@@ -61,12 +65,12 @@ export interface CityPressureValues extends CityPressureModifiers {
 }
 
 export const CITY_ATTRACTIVENESS_RULES = {
-  /** A maximum +/-300 point correction on Micropolis' +/-1500 pressure scale. */
-  maximumModifier: 300,
-  /** A new month contributes 35%; 65% of last month's modifier is retained. */
-  monthlyResponse: 0.35,
-  /** R: services matter most; expensive housing and taxes deter households. */
-  residentialWeights: { services: 0.35, housing: 0.25, taxes: 0.20, climate: 0.20 },
+  /** A maximum +/-220 point correction on Micropolis' +/-1500 pressure scale. */
+  maximumModifier: 220,
+  /** Slow monthly response: 12% of the new signal, 88% retained from last month. */
+  monthlyResponse: 0.12,
+  /** R rewards both public and commercial services; taxes are judged against what residents receive. */
+  residentialWeights: { services: 0.28, commercialServices: 0.22, housing: 0.14, fiscalServiceBalance: 0.20, climate: 0.16 },
   /** C: customers and access lead; local and imported goods both supply shops. */
   commercialWeights: { population: 0.30, access: 0.25, localGoods: 0.20, imports: 0.10, climate: 0.15 },
   /** I: available workers and market access are the strongest location signals. */
@@ -149,11 +153,25 @@ export function calculateMonthlyCityPressureModifiers(
   const i = CITY_ATTRACTIVENESS_RULES.industrialWeights;
   const a = CITY_ATTRACTIVENESS_RULES.agriculturalWeights;
 
+  // A tax rate is not judged in isolation. Five percent is the neutral
+  // reference point; above it, the burden grows progressively rather than
+  // linearly. Good public and commercial services offset that burden.
+  if (!Number.isFinite(input.residential.taxRate) || input.residential.taxRate < 0 || input.residential.taxRate > 20) {
+    throw new RangeError('taxRate must be between 0 and 20');
+  }
+  const publicServicesQuality = suitability(input.residential.publicServicesQuality, 'publicServicesQuality');
+  const commercialServicesQuality = suitability(input.residential.commercialServicesQuality, 'commercialServicesQuality');
+  const serviceHealth = publicServicesQuality * 0.55 + commercialServicesQuality * 0.45;
+  const excessTax = clamp((input.residential.taxRate - 5) / 10, 0, 1);
+  const progressiveTaxBurden = Math.pow(excessTax, 1.5);
+  const fiscalServiceBalance = clamp(0.5 + (serviceHealth - progressiveTaxBurden) * 0.5, 0, 1);
+
   const scores = {
     residential: weightedScore([
-      [suitability(input.residential.publicServicesQuality, 'publicServicesQuality'), r.services],
+      [publicServicesQuality, r.services],
+      [commercialServicesQuality, r.commercialServices],
       [suitability(clamp(input.residential.housingAffordability + housingBonus, 0, 1), 'housingAffordability'), r.housing],
-      [suitability(input.residential.taxAffordability, 'taxAffordability'), r.taxes],
+      [fiscalServiceBalance, r.fiscalServiceBalance],
       [climate.residential, r.climate]
     ]),
     commercial: weightedScore([
