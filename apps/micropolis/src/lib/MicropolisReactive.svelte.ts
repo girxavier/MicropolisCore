@@ -649,13 +649,27 @@ class MicropolisReactiveCallback {
 			const fireQuality = bounded(engine.fireEffect / Math.max(1, module?.MAX_FIRE_STATION_EFFECT ?? engine.fireEffect));
 			const cultureCoverage = bounded(engine.churchPop / Math.max(1, population * 0.05));
 			const leisureCoverage = bounded(engine.stadiumPop / Math.max(1, population * 0.08));
-			// Civic buildings are a real quality-of-life service, not just map decoration.
-			// Their weighted coverage feeds residential attractiveness as they are built.
+			// Civic facilities count only when the city can actually keep them operating.
+			// The voted education/culture/leisure allocations progressively improve
+			// their effective service quality instead of treating a building as fully
+			// useful merely because its sprite exists on the map.
 			const civicWellbeing = calculateCivicWellbeing(population, getCivicFacilityPlacements(scenario));
-			// Preserve the existing public-service baseline; civic buildings add a
-			// positive well-being bonus as the city supplies the services residents expect.
-			const existingServicesQuality = (policeQuality + fireQuality + cultureCoverage + leisureCoverage) / 4;
-			const publicServicesQuality = Math.max(0, Math.min(1, existingServicesQuality + civicWellbeing * 0.2));
+			const civicFunding = (
+				(scenario.municipalBudgetPolicy?.education ?? 15) +
+				(scenario.municipalBudgetPolicy?.culture ?? 15) +
+				(scenario.municipalBudgetPolicy?.leisure ?? 15)
+			) / 300;
+			const maintainedCivicQuality = civicWellbeing * (0.25 + 0.75 * civicFunding);
+			const publicServicesQuality = bounded(
+				policeQuality * 0.25 + fireQuality * 0.25 + roadQuality * 0.15 +
+				cultureCoverage * 0.10 + leisureCoverage * 0.10 + maintainedCivicQuality * 0.15
+			);
+			// Commercial life is more than the number of shops: it also depends on
+			// whether residents can actually obtain goods, especially food supplied
+			// by local agriculture and imports.
+			const commercialDensity = bounded((engine.comPop * 8) / Math.max(1, population * 0.12));
+			const foodSupplyCoverage = bounded((localProduction + importedFood) / Math.max(1, foodNeedTonnes));
+			const commercialServicesQuality = bounded(commercialDensity * 0.55 + foodSupplyCoverage * 0.45);
 			const pressureInputs: CityAttractivenessInputs = {
 				policy: scenario.municipalPolicy,
 				climate: {
@@ -666,8 +680,9 @@ class MicropolisReactiveCallback {
 				},
 				residential: {
 					publicServicesQuality,
+					commercialServicesQuality,
 					housingAffordability: 1 - landValue,
-					taxAffordability: 1 - bounded(engine.cityTax / 20)
+					taxRate: engine.cityTax
 				},
 				commercial: {
 					populationDemand: bounded(population / 50000),
