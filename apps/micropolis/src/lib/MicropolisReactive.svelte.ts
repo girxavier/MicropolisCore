@@ -13,7 +13,7 @@ import type { MicropolisSimulator } from './MicropolisSimulator';
 import { heapU16FromEmscriptenModule } from './wasm/heap';
 import { commandBus } from './CommandBus';
 import { computeAnnualCityClimateIndex, computeMapCellTemperatures, computeMapCityClimateIndex } from './smcity/urbanClimate';
-import { advanceAgriculturalDevelopment, changeAgriculturalAssignment, getAnnualClimateIndices, type AgriculturalSpecializationId, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
+import { advanceAgriculturalDevelopment, changeAgriculturalAssignment, getAnnualClimateIndices, type AgriculturalSpecializationId, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, normalizeScenarioId, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
 import { resolveConstructionTypeFromTileId } from './smcity/constructionCatalog';
 import { simulateAgriculturalMonth, persistAgriculturalMonthResult, type MonthlyAgriculturalSimulation } from './smcity/agriculturalSimulation';
 import { assessCivicFacilityNeeds, calculateCivicWellbeing, getCivicFacilitySpec, type CivicFacilityNeed } from './smcity/civicFacilities';
@@ -526,6 +526,10 @@ class MicropolisReactiveCallback {
 	updateDate(_micropolis: Micropolis | null, _callbackVal: unknown, year: number, month: number): void {
 		cityYear = year;
 		cityMonth = month;
+		// Unsubmitted November/December drafts expire at the January rollover.
+		if (month === 0 && typeof localStorage !== 'undefined') {
+			localStorage.removeItem(`smcity:annual-budget:v2:${normalizeScenarioId(cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default')}`);
+		}
 		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
 		const engine = attachedSimulator?.micropolis;
 		let scenario = loadScenarioData(scenarioId);
