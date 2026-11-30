@@ -572,6 +572,8 @@ class MicropolisReactiveCallback {
 	}
 
 	updateDemand(_micropolis: Micropolis | null, _callbackVal: unknown, r: number, c: number, i: number): void {
+		const engine = attachedSimulator?.micropolis;
+		if (engine) cityPop = engine.cityPop;
 		demandR = r;
 		demandC = c;
 		demandI = i;
@@ -1155,6 +1157,12 @@ export const micropolisReactive = {
 	},
 	get cityPop() {
 		return cityPop;
+	},
+	/** Micropolis' standard city-size estimate, including residential, commercial and industrial population. */
+	get populationEstimate() {
+		void cityPop;
+		const engine = attachedSimulator?.micropolis;
+		return engine ? Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20) : cityPop;
 	},
 	get cityScore() {
 		return cityScore;
