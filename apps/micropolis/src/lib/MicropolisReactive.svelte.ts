@@ -448,7 +448,9 @@ class MicropolisReactiveCallback {
 				const agriculturalZone = Object.values(loadScenarioData(scenarioId).agriculturalZones ?? {})
 					.find((zone) => Math.abs(zone.x - x) <= 1 && Math.abs(zone.y - y) <= 1);
 				return agriculturalZone
-					? `A.${agriculturalZone.specialization}.D${Math.max(1, agriculturalZone.level)}.${agriculturalZone.productionMode}`
+					? (agriculturalZone.specialization && agriculturalZone.productionMode
+						? `A.${agriculturalZone.specialization}.D${Math.max(1, agriculturalZone.level)}.${agriculturalZone.productionMode}`
+						: 'A.ZONE.D0')
 					: resolveConstructionTypeFromTileId(tileId);
 			})()
 		};
