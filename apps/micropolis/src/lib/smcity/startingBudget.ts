@@ -16,7 +16,7 @@ export function calculateReferenceStartingFunds(totalPop: number, landValueAvera
 }
 
 export function isReferenceCityFile(fileName: string): boolean {
-  const leaf = fileName.trim().replace(/\\\\/g, '/').split('/').pop() ?? '';
-  const id = leaf.replace(/\\.cty$/i, '').toLowerCase();
+  const leaf = fileName.trim().split(/[\\/]/).pop() ?? '';
+  const id = leaf.replace(/\.cty$/i, '').toLowerCase();
   return (REFERENCE_CITY_IDS as readonly string[]).includes(id);
 }
