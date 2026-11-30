@@ -106,6 +106,7 @@ let demandA = $state(0);
 let latestAgriculturalMonth = $state<MonthlyAgriculturalSimulation | null>(null);
 let monthlyCityHistory = $state<Array<{ key: string; year: number; month: number; rPressure: number; cPressure: number; iPressure: number; aPressure: number; rActivity: number; cActivity: number; iActivity: number; population: number; pollution: number; treasury: number; temperature: number | null; climateIndex: number | null; sunshine: number | null; localProductionTonnes: number; importsTonnes: number }>>([]);
 let statisticsModalRequested = $state(false);
+let statisticsInitialTab = $state<'statistics' | 'cartography'>('statistics');
 
 function syncFromEngine(): void {
 	const m = attachedSimulator?.micropolis;
@@ -1051,7 +1052,8 @@ export const micropolisReactive = {
 	get latestAgriculturalMonth() { return latestAgriculturalMonth; },
 	get monthlyCityHistory() { void historyRevision; return monthlyCityHistory; },
 	get statisticsModalRequested() { return statisticsModalRequested; },
-	openStatistics(): void { statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
+	get statisticsInitialTab() { return statisticsInitialTab; },
+	openStatistics(view: 'statistics' | 'cartography' = 'statistics'): void { statisticsInitialTab = view; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
 	closeStatistics(): void { statisticsModalRequested = false; if (!budgetModalRequested) attachedSimulator?.setPaused(false); },
 	get gameLevel() {
 		return gameLevel;
