@@ -91,7 +91,7 @@
     </nav>
     {#if tab === 'budget'}
       <div class="budget-content">
-        <p>Trésorerie disponible : <strong>{Math.round(micropolisReactive.totalFunds).toLocaleString('fr-FR')} $</strong>. Le conseil vote le taux de taxe global et les moyens accordés aux services. Le moteur ajuste les dépenses existantes si les recettes ne suffisent pas.</p>
+        <p>Trésorerie disponible : <strong>{Math.round(micropolisReactive.totalFunds).toLocaleString('fr-FR')} $</strong>. Le conseil vote le taux de taxe global et les moyens accordés aux services. Le vote ferme cette fenêtre ; le budget actuel reste en vigueur jusqu'au 31 décembre et les nouvelles mesures prennent effet le 1er janvier suivant. Le moteur ajuste les dépenses existantes si les recettes ne suffisent pas.</p>
         <h3>Fiscalité générale</h3>
         <label class="setting"><span>Taxes locales <strong>{tax}%</strong></span><input type="range" min="0" max="20" step="1" bind:value={tax} oninput={persist}/></label>
         <h3>Services municipaux</h3>
