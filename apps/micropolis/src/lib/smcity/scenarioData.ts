@@ -16,6 +16,12 @@ export interface AgriculturalZone {
   productionMode: 'BIO' | 'CONV';
   /** Normalized soil fertility carried between months; legacy parcels default to 1. */
   soilFertility?: number;
+  /** Months since the current crop and production mode were assigned. */
+  activityAgeMonths?: number;
+  /** Last completed activity-age year at which a stage regression was applied. */
+  lastStageRegressionAgeYears?: number;
+  /** A crop rotation triggers gradual soil recovery until fertility reaches 1. */
+  soilRecoveryActive?: boolean;
 }
 
 export type AgriculturalMarketOrientations = Record<
@@ -163,7 +169,9 @@ export function upsertAgriculturalZone(data: ScenarioData, zone: AgriculturalZon
   if (!Number.isInteger(zone.x) || !Number.isInteger(zone.y) || zone.x < 1 || zone.y < 1 ||
       !Number.isInteger(zone.level) || zone.level < 0 || zone.level > 5 ||
       !Number.isInteger(zone.monthsInStage) || zone.monthsInStage < 0 || zone.monthsInStage > 11 ||
-      (zone.soilFertility !== undefined && (!Number.isFinite(zone.soilFertility) || zone.soilFertility < 0 || zone.soilFertility > 1))) {
+      (zone.soilFertility !== undefined && (!Number.isFinite(zone.soilFertility) || zone.soilFertility < 0 || zone.soilFertility > 1)) ||
+      (zone.activityAgeMonths !== undefined && (!Number.isInteger(zone.activityAgeMonths) || zone.activityAgeMonths < 0)) ||
+      (zone.lastStageRegressionAgeYears !== undefined && (!Number.isInteger(zone.lastStageRegressionAgeYears) || zone.lastStageRegressionAgeYears < 0))) {
     throw new RangeError('Invalid agricultural zone');
   }
   const id = `${zone.x},${zone.y}`;
@@ -177,26 +185,87 @@ export function removeAgriculturalZone(data: ScenarioData, x: number, y: number)
 }
 
 /** Advance each active farm by one simulated month; one development stage takes 12 months. */
+/**
+ * Change crop or production mode. The new activity gets a fresh age counter,
+ * while the physical soil state is retained and starts recovering gradually.
+ */
+export function changeAgriculturalAssignment(
+  data: ScenarioData,
+  x: number,
+  y: number,
+  specialization: AgriculturalSpecializationId,
+  productionMode: 'BIO' | 'CONV'
+): ScenarioData {
+  const key = `${x},${y}`;
+  const zone = data.agriculturalZones?.[key];
+  if (!zone) throw new Error(`No agricultural parcel at ${key}`);
+  if (zone.specialization === specialization && zone.productionMode === productionMode) return data;
+  return {
+    ...data,
+    updatedAt: new Date().toISOString(),
+    agriculturalZones: {
+      ...data.agriculturalZones,
+      [key]: {
+        ...zone,
+        specialization,
+        productionMode,
+        activityAgeMonths: 0,
+        lastStageRegressionAgeYears: 0,
+        monthsInStage: 0,
+        soilRecoveryActive: true
+      }
+    }
+  };
+}
+
+/**
+ * Advance every farm by one simulated month.
+ * Soil exhaustion starts after 10 years in conventional farming and 20 in BIO.
+ * The first stage regression occurs at 20/30 years respectively, then once
+ * at each yearly anniversary. A locked parcel can decline but cannot grow.
+ */
 export function advanceAgriculturalDevelopment(data: ScenarioData): ScenarioData {
   const current = data.agriculturalZones ?? {};
   if (Object.keys(current).length === 0) return data;
-  let changed = false;
   const agriculturalZones: Record<string, AgriculturalZone> = {};
   for (const [key, zone] of Object.entries(current)) {
-    // Query locks stop upward stage progression for farms just as they stop
-    // density increases for R/C/I zones. A future agricultural decline rule
-    // remains independent and must still be allowed to reduce the level.
-    if (data.lockedZones?.[key] || zone.level >= 5) {
-      agriculturalZones[key] = zone;
+    const activityAgeMonths = (zone.activityAgeMonths ?? 0) + 1;
+    const ageYears = Math.floor(activityAgeMonths / 12);
+    const regressionThreshold = zone.productionMode === 'BIO' ? 30 : 20;
+    const lastRegressionYear = zone.lastStageRegressionAgeYears ?? 0;
+    const shouldRegress = ageYears >= regressionThreshold && ageYears > lastRegressionYear && zone.level > 0;
+    const recoveringFertility = zone.soilRecoveryActive
+      ? Math.min(1, (zone.soilFertility ?? 1) + 0.01)
+      : zone.soilFertility;
+
+    if (shouldRegress) {
+      agriculturalZones[key] = {
+        ...zone,
+        activityAgeMonths,
+        level: Math.max(0, zone.level - 1),
+        monthsInStage: 0,
+        lastStageRegressionAgeYears: ageYears,
+        soilFertility: recoveringFertility,
+        soilRecoveryActive: zone.soilRecoveryActive && (recoveringFertility ?? 1) < 1
+      };
       continue;
     }
+
+    const locked = data.lockedZones?.[key] === true;
     const elapsed = zone.monthsInStage + 1;
-    agriculturalZones[key] = elapsed >= 12
-      ? { ...zone, level: zone.level + 1, monthsInStage: 0 }
-      : { ...zone, monthsInStage: elapsed };
-    changed = true;
+    const canGrow = !locked && zone.level < 5;
+    const nextLevel = canGrow && elapsed >= 12 ? zone.level + 1 : zone.level;
+    const nextMonthsInStage = canGrow && elapsed >= 12 ? 0 : canGrow ? elapsed : zone.monthsInStage;
+    agriculturalZones[key] = {
+      ...zone,
+      activityAgeMonths,
+      level: nextLevel,
+      monthsInStage: nextMonthsInStage,
+      soilFertility: recoveringFertility,
+      soilRecoveryActive: zone.soilRecoveryActive && (recoveringFertility ?? 1) < 1
+    };
   }
-  return changed ? { ...data, updatedAt: new Date().toISOString(), agriculturalZones } : data;
+  return { ...data, updatedAt: new Date().toISOString(), agriculturalZones };
 }
 
 export function serializeScenarioSave(bundle: ScenarioSaveBundle): string {
