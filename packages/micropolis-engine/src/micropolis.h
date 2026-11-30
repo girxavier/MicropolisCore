@@ -1507,7 +1507,9 @@ public:
 
     void doBudgetFromMenu();
 
-    void doBudgetNow(bool fromMenu);
+    void doBudgetNow(bool fromMenu, bool approved = false);
+
+    void applyBudget();
 
     void updateBudget();
 
