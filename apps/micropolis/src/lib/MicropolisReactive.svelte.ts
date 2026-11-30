@@ -310,6 +310,9 @@ class MicropolisReactiveCallback {
 	}
 
 	didLoadCity(_micropolis: Micropolis | null, _callbackVal: unknown, _filename: string): void {
+		monthlyCityHistory = [];
+		latestAgriculturalMonth = null;
+		demandA = 0;
 		syncFromEngine();
 		resetMopAtlasSelectors();
 		refreshCityClimateIndex();
@@ -317,6 +320,9 @@ class MicropolisReactiveCallback {
 	}
 
 	didLoadScenario(_micropolis: Micropolis | null, _callbackVal: unknown, _name: string, _fname: string): void {
+		monthlyCityHistory = [];
+		latestAgriculturalMonth = null;
+		demandA = 0;
 		syncFromEngine();
 		resetMopAtlasSelectors();
 		mapRevision++;
