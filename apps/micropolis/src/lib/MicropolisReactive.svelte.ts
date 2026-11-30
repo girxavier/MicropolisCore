@@ -251,6 +251,16 @@ function getCivicFacilityPlacements(data: ReturnType<typeof loadScenarioData>) {
 	return placements;
 }
 
+function refreshCivicFacilityDemand(): void {
+	const engine = attachedSimulator?.micropolis;
+	const scenarioId = cityFileName || attachedSimulator?.cityFileName || engine?.cityName || 'default';
+	const scenario = loadScenarioData(scenarioId);
+	const population = engine
+		? Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20)
+		: cityPop;
+	civicFacilityNeeds = assessCivicFacilityNeeds(population, getCivicFacilityPlacements(scenario));
+}
+
 function refreshLocalClimateTemperatureField(): void {
 	const simulator = attachedSimulator;
 	if (!simulator?.mapData || simulator.mapData.length !== 12000) return;
@@ -345,6 +355,7 @@ class MicropolisReactiveCallback {
 		syncFromEngine();
 		resetMopAtlasSelectors();
 		refreshCityClimateIndex();
+		refreshCivicFacilityDemand();
 		mapRevision++;
 	}
 
@@ -528,7 +539,7 @@ class MicropolisReactiveCallback {
 		const currentPopulation = engine
 			? Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20)
 			: cityPop;
-		civicFacilityNeeds = assessCivicFacilityNeeds(currentPopulation, getCivicFacilityPlacements(scenario));
+		refreshCivicFacilityDemand();
 		// December carries a highlighted, actionable announcement in the message
 		// strip. It opens the permanent Budget tab without interrupting simulation.
 		// A December vote is only a pending decision. It is committed at the
@@ -1285,6 +1296,7 @@ export const micropolisReactive = {
 	openStatistics(view: 'statistics' | 'cartography' | 'budget' = 'statistics'): void { statisticsInitialTab = view; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
 	openAnnualBudget(): void { statisticsInitialTab = 'budget'; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
 	refreshBudgetPanel(): void { budgetRevision++; },
+	refreshCivicFacilityNeeds(): void { refreshCivicFacilityDemand(); },
 	closeStatistics(): void { statisticsModalRequested = false; attachedSimulator?.setPaused(false); },
 	get gameLevel() {
 		return gameLevel;
