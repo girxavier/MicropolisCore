@@ -106,6 +106,18 @@ let demandA = $state(0);
 let latestAgriculturalMonth = $state<MonthlyAgriculturalSimulation | null>(null);
 let monthlyCityHistory = $state<Array<{ key: string; year: number; month: number; rPressure: number; cPressure: number; iPressure: number; aPressure: number; rActivity: number; cActivity: number; iActivity: number; population: number; pollution: number; treasury: number; temperature: number | null; climateIndex: number | null; sunshine: number | null; localProductionTonnes: number; importsTonnes: number }>>([]);
 let statisticsModalRequested = $state(false);
+const MONTHLY_HISTORY_PREFIX = 'smcity:monthly-history:v1:';
+function cityHistoryKey(id: string): string {
+	return MONTHLY_HISTORY_PREFIX + id.trim().replace(/\\\\/g, '/').split('/').pop()?.replace(/\\.cty$/i, '').toLowerCase();
+}
+function loadCityHistory(id: string) {
+	if (typeof localStorage === 'undefined') return [];
+	try {
+		const parsed = JSON.parse(localStorage.getItem(cityHistoryKey(id)) ?? '[]');
+		return Array.isArray(parsed) ? parsed.slice(-12) : [];
+	} catch { return []; }
+}
+
 let statisticsInitialTab = $state<'statistics' | 'cartography'>('statistics');
 
 function syncFromEngine(): void {
@@ -310,9 +322,9 @@ class MicropolisReactiveCallback {
 	}
 
 	didLoadCity(_micropolis: Micropolis | null, _callbackVal: unknown, _filename: string): void {
-		monthlyCityHistory = [];
+		monthlyCityHistory = loadCityHistory(_filename);
 		latestAgriculturalMonth = null;
-		demandA = 0;
+		demandA = monthlyCityHistory.at(-1)?.aPressure ?? 0;
 		syncFromEngine();
 		resetMopAtlasSelectors();
 		refreshCityClimateIndex();
@@ -320,9 +332,9 @@ class MicropolisReactiveCallback {
 	}
 
 	didLoadScenario(_micropolis: Micropolis | null, _callbackVal: unknown, _name: string, _fname: string): void {
-		monthlyCityHistory = [];
+		monthlyCityHistory = loadCityHistory(_fname || _name);
 		latestAgriculturalMonth = null;
-		demandA = 0;
+		demandA = monthlyCityHistory.at(-1)?.aPressure ?? 0;
 		syncFromEngine();
 		resetMopAtlasSelectors();
 		mapRevision++;
@@ -520,6 +532,7 @@ class MicropolisReactiveCallback {
 			importsTonnes: agriculturalResult?.foodBalance.importsRequiredTonnes ?? 0
 		};
 		monthlyCityHistory = [...monthlyCityHistory.filter(item => item.key !== key), row].slice(-12);
+		if (typeof localStorage !== 'undefined') localStorage.setItem(cityHistoryKey(scenarioId), JSON.stringify(monthlyCityHistory));
 		historyRevision++;
 	}
 
