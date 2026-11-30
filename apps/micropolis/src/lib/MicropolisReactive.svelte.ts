@@ -16,6 +16,7 @@ import { computeAnnualCityClimateIndex, computeMapCellTemperatures, computeMapCi
 import { advanceAgriculturalDevelopment, changeAgriculturalAssignment, getAnnualClimateIndices, type AgriculturalSpecializationId, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
 import { resolveConstructionTypeFromTileId } from './smcity/constructionCatalog';
 import { simulateAgriculturalMonth, persistAgriculturalMonthResult, type MonthlyAgriculturalSimulation } from './smcity/agriculturalSimulation';
+import { assessCivicFacilityNeeds, type CivicFacilityNeed } from './smcity/civicFacilities';
 import { applyMonthlyCityPressureModifiers, calculateMonthlyCityPressureModifiers, type CityAttractivenessInputs, type CityPressureModifiers } from './smcity/cityAttractiveness';
 import {
 	dismissClimatePublication as dismissStoredClimatePublication,
@@ -107,6 +108,7 @@ const ZERO_PRESSURE_MODIFIERS: CityPressureModifiers = { residential: 0, commerc
 let monthlyPressureModifiers = $state<CityPressureModifiers>({ ...ZERO_PRESSURE_MODIFIERS });
 let appliedPressureModifiers = $state<CityPressureModifiers>({ ...ZERO_PRESSURE_MODIFIERS });
 let latestAgriculturalMonth = $state<MonthlyAgriculturalSimulation | null>(null);
+let civicFacilityNeeds = $state<CivicFacilityNeed[]>([]);
 let monthlyCityHistory = $state<Array<{ key: string; year: number; month: number; rPressure: number; cPressure: number; iPressure: number; aPressure: number; rActivity: number; cActivity: number; iActivity: number; population: number; pollution: number; treasury: number; temperature: number | null; climateIndex: number | null; sunshine: number | null; localProductionTonnes: number; importsTonnes: number; productionMAR: number; productionELE: number; productionCER: number; productionVIT: number; harvestDate: string | null }>>([]);
 let statisticsModalRequested = $state(false);
 const MONTHLY_HISTORY_PREFIX = 'smcity:monthly-history:v1:';
@@ -490,6 +492,10 @@ class MicropolisReactiveCallback {
 		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
 		const engine = attachedSimulator?.micropolis;
 		let scenario = loadScenarioData(scenarioId);
+		const currentPopulation = engine
+			? Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20)
+			: cityPop;
+		civicFacilityNeeds = assessCivicFacilityNeeds(currentPopulation, Object.values(scenario.civicFacilities ?? {}));
 		// December carries a highlighted, actionable announcement in the message
 		// strip. It opens the permanent Budget tab without interrupting simulation.
 		// A December vote is only a pending decision. It is committed at the
@@ -1226,6 +1232,7 @@ export const micropolisReactive = {
 	},
 	get demandA() { return demandA; },
 	get latestAgriculturalMonth() { return latestAgriculturalMonth; },
+	get civicFacilityNeeds() { return civicFacilityNeeds; },
 	get monthlyCityHistory() { void historyRevision; return monthlyCityHistory; },
 	get statisticsModalRequested() { return statisticsModalRequested; },
 	get statisticsInitialTab() { return statisticsInitialTab; },
