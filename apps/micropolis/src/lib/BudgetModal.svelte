@@ -36,8 +36,8 @@
     <header><div><h2 id="budget-title">Conseil municipal · Décembre {micropolisReactive.cityYear}</h2><p>Préparer le budget de l'année suivante</p></div><button class="close" aria-label="Fermer" onclick={dismiss}>×</button></header>
     <nav class="tabs">
       <button class:active={tab==='budget'} onclick={() => tab='budget'}>Budget</button>
-      <button class:active={tab==='statistics'} onclick={() => { tab='statistics'; micropolisReactive.openStatistics(); }}>Statistiques</button>
-      <button class:active={tab==='cartography'} onclick={() => { tab='cartography'; micropolisReactive.openStatistics(); }}>Cartographie</button>
+      <button class:active={tab==='statistics'} onclick={() => { tab='statistics'; micropolisReactive.openStatistics('statistics'); }}>Statistiques</button>
+      <button class:active={tab==='cartography'} onclick={() => { tab='cartography'; micropolisReactive.openStatistics('cartography'); }}>Cartographie</button>
     </nav>
     {#if tab === 'budget'}
       <div class="budget-content">
