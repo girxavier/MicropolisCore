@@ -487,7 +487,20 @@ class MicropolisReactiveCallback {
 		// Run the agricultural economy exactly once per real Micropolis month.
 		// The engine's own forecast supplies rainfall/sunshine/temperatures; no synthetic weather is substituted.
 		let agriculturalResult: MonthlyAgriculturalSimulation | null = null;
-		const forecastWeeks = engine && typeof engine.getClimateForecast === 'function'
+		// Embind's generated forecast binding can lose its element type through the
+		// reactive simulator facade. Keep the engine forecast shape explicit so the
+		// monthly aggregation callbacks remain strictly typed.
+		const forecastWeeks: Array<{
+			cityTime: number;
+			tmin: number;
+			tmax: number;
+			tmoy: number;
+			month: number;
+			unit: number;
+			weatherCode: number;
+			precipitationMm: number;
+			sunshineHours: number;
+		}> = engine && typeof engine.getClimateForecast === 'function'
 			? engine.getClimateForecast(4)
 			: [];
 		const forecast = forecastWeeks[0];
