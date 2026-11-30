@@ -492,6 +492,28 @@ class MicropolisReactiveCallback {
 		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
 		const engine = attachedSimulator?.micropolis;
 		let scenario = loadScenarioData(scenarioId);
+		// A December vote is only a pending decision. It is committed at the
+		// first date callback of its effective year (January), never in December.
+		const pendingBudget = scenario.pendingAnnualBudget;
+		if (engine && pendingBudget && year >= pendingBudget.effectiveYear) {
+			engine.setCityTax(pendingBudget.tax);
+			engine.roadPercent = Math.max(0, Math.min(1, pendingBudget.roads / 100));
+			engine.firePercent = Math.max(0, Math.min(1, pendingBudget.fire / 100));
+			engine.policePercent = Math.max(0, Math.min(1, pendingBudget.police / 100));
+			engine.setAutoBudget(false);
+			engine.applyBudget();
+			scenario = {
+				...scenario,
+				pendingAnnualBudget: undefined,
+				municipalBudgetPolicy: {
+					education: pendingBudget.education,
+					culture: pendingBudget.culture,
+					leisure: pendingBudget.leisure
+				},
+				municipalPolicy: { ...pendingBudget.municipalPolicy }
+			};
+			syncFromEngine();
+		}
 		const scenarioBeforeAdvance = scenario;
 		const advanced = advanceAgriculturalDevelopment(scenario, demandA);
 		if (advanced !== scenarioBeforeAdvance) scenario = advanced;
@@ -1171,6 +1193,12 @@ export const micropolisReactive = {
 		mapPanHandler = handler;
 	},
 
+	voteAnnualBudget(): void {
+		// The engine's current budget remains untouched. The approved proposal
+		// is stored in scenario data and applied by updateDate in January.
+		budgetModalRequested = false;
+		attachedSimulator?.setPaused(false);
+	},
 	clearBudgetModalRequest(): void {
 		budgetModalRequested = false;
 	},
