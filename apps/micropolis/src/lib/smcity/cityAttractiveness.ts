@@ -201,10 +201,8 @@ export function calculateMonthlyCityPressureModifiers(
   const employmentAvailability = suitability(input.residential.employmentAvailability, 'employmentAvailability');
 
   // Each pillar is normalized to [0,1] before the equal-weight average.
-  // Money is the affordability of the tax bill after accounting for the
-  // service value residents receive; service quality and wellbeing remain
-  // independent pillars so neither can be hidden inside the fiscal formula.
-  const housingQuality = suitability(clamp(input.residential.housingAffordability + housingBonus, 0, 1), 'housingAffordability');
+  // The tax score is independent: service quality and wellbeing each get
+  // their own full third of the residential attractiveness calculation.
   const moneyScore = 1 - progressiveTaxBurden;
   const servicesScore = clamp(
     publicServicesQuality * 0.55 + commercialServicesQuality * 0.45,
