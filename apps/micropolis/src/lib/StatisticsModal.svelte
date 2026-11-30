@@ -23,8 +23,8 @@
   ] as const;
   const open = $derived(micropolisReactive.statisticsModalRequested);
   const rows = $derived(micropolisReactive.monthlyCityHistory);
-  const mapField = $derived(micropolisReactive.localClimateTemperatures);
-  const pollutionField = $derived(micropolisReactive.attachedSimulator?.micropolis?.getPollutionMap?.() ?? null);
+  const mapField = $derived.by(() => { void micropolisReactive.mapRevision; return micropolisReactive.localClimateTemperatures; });
+  const pollutionField = $derived.by(() => { void micropolisReactive.mapRevision; return micropolisReactive.attachedSimulator?.micropolis?.getPollutionMap?.() ?? null; });
   function close() { micropolisReactive.closeStatistics(); }
   let mapMode = $state<'temperature'|'pollution'>('pollution');
   function drawMap() {
