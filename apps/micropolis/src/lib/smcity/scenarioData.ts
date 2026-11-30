@@ -14,6 +14,13 @@ export interface MunicipalBudgetPolicy {
   leisure: number;
 }
 
+export interface MonthlyPressureModifiers {
+  residential: number;
+  commercial: number;
+  industrial: number;
+  agricultural: number;
+}
+
 export interface AgriculturalZone {
   id: string;
   x: number;
@@ -57,6 +64,8 @@ export interface ScenarioData {
   agriculturalMarketOrientations?: AgriculturalMarketOrientations;
   /** Annual education, culture and leisure allocations voted by the municipal council. */
   municipalBudgetPolicy?: MunicipalBudgetPolicy;
+  /** Last smoothed monthly climate/market corrections, retained across save/load. */
+  monthlyPressureModifiers?: MonthlyPressureModifiers;
 }
 export interface ScenarioSaveBundle {
   format: 'smcity-scenario-save';
@@ -84,7 +93,8 @@ export function createEmptyScenarioData(scenarioId: string): ScenarioData {
     lockedZones: {},
     agriculturalZones: {},
     agriculturalMarketOrientations: {},
-    municipalBudgetPolicy: { education: 15, culture: 15, leisure: 15 }
+    municipalBudgetPolicy: { education: 15, culture: 15, leisure: 15 },
+    monthlyPressureModifiers: { residential: 0, commercial: 0, industrial: 0, agricultural: 0 }
   };
 }
 
@@ -291,7 +301,8 @@ export function changeAgriculturalAssignment(
  * The first stage regression occurs at 20/30 years respectively, then once
  * at each yearly anniversary. A locked parcel can decline but cannot grow.
  */
-export function advanceAgriculturalDevelopment(data: ScenarioData): ScenarioData {
+export function advanceAgriculturalDevelopment(data: ScenarioData, agriculturalPressure = 1500): ScenarioData {
+  if (!Number.isFinite(agriculturalPressure)) throw new RangeError('Agricultural pressure must be finite');
   const current = data.agriculturalZones ?? {};
   if (Object.keys(current).length === 0) return data;
   const agriculturalZones: Record<string, AgriculturalZone> = {};
@@ -326,9 +337,11 @@ export function advanceAgriculturalDevelopment(data: ScenarioData): ScenarioData
     }
 
     const elapsed = zone.monthsInStage + 1;
-    const canGrow = !locked && zone.level < 5;
+    // A farm only expands when the food market signals a real need for more local production.
+    // The timer keeps accumulating during weak demand, so a later shortage can unlock growth.
+    const canGrow = !locked && zone.level < 5 && agriculturalPressure >= 100;
     const nextLevel = canGrow && elapsed >= 12 ? zone.level + 1 : zone.level;
-    const nextMonthsInStage = canGrow && elapsed >= 12 ? 0 : canGrow ? elapsed : zone.monthsInStage;
+    const nextMonthsInStage = locked ? zone.monthsInStage : nextLevel !== zone.level ? 0 : elapsed;
     agriculturalZones[key] = {
       ...zone,
       activityAgeMonths,
@@ -373,7 +386,9 @@ export function loadScenarioData(scenarioId: string): ScenarioData {
       lockedZones: parsed.lockedZones ?? {},
       agriculturalZones: parsed.agriculturalZones ?? {},
       agriculturalFoodStockTonnes: Number.isFinite(parsed.agriculturalFoodStockTonnes) && (parsed.agriculturalFoodStockTonnes ?? 0) >= 0 ? parsed.agriculturalFoodStockTonnes : 0,
-      agriculturalMarketOrientations: parsed.agriculturalMarketOrientations ?? {}
+      agriculturalMarketOrientations: parsed.agriculturalMarketOrientations ?? {},
+      municipalBudgetPolicy: parsed.municipalBudgetPolicy ?? { education: 15, culture: 15, leisure: 15 },
+      monthlyPressureModifiers: parsed.monthlyPressureModifiers ?? { residential: 0, commercial: 0, industrial: 0, agricultural: 0 }
     };
   } catch {
     return createEmptyScenarioData(scenarioId);
