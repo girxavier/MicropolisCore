@@ -10,6 +10,7 @@
 	const canEditType = $derived(!!zs.visible && !!zs.constructionTypeId);
 	const canLockZone = $derived(zs.visible && micropolisReactive.isZoneLockableAt(zs.x, zs.y));
 	const isAgriculturalParcel = $derived(!!zs.visible && !!zs.constructionTypeId?.startsWith('A.'));
+	const agriculturalZone = $derived(zs.visible ? micropolisReactive.getAgriculturalZoneAt(zs.x, zs.y) : null);
 
 	function setLocalLock(event: Event): void {
 		if (!zs.visible) return;
@@ -23,6 +24,18 @@
 		const value = Number(raw);
 		if (!Number.isFinite(value) || (min !== undefined && value < min) || (max !== undefined && value > max)) return;
 		micropolisReactive.setScenarioConstructionProperty(zs.constructionTypeId, property, value);
+	}
+
+	function setAgriculturalType(event: Event): void {
+		if (!zs.visible || !agriculturalZone) return;
+		const specialization = (event.currentTarget as HTMLSelectElement).value as 'MAR' | 'ELE' | 'CER' | 'VIT';
+		micropolisReactive.setAgriculturalAssignmentAt(zs.x, zs.y, specialization, agriculturalZone.productionMode);
+	}
+
+	function setAgriculturalMode(event: Event): void {
+		if (!zs.visible || !agriculturalZone) return;
+		const mode = (event.currentTarget as HTMLSelectElement).value as 'BIO' | 'CONV';
+		micropolisReactive.setAgriculturalAssignmentAt(zs.x, zs.y, agriculturalZone.specialization as 'MAR' | 'ELE' | 'CER' | 'VIT', mode);
 	}
 
 	function close(): void {
@@ -51,6 +64,25 @@
 					<strong>Paramètres communs à cette catégorie</strong>
 					<label>Indice climatique <input type="number" min="-100" max="100" step="1" value={typeProperties.climateIndex ?? ''} placeholder="Défaut" onchange={(event) => setNumericProperty('climateIndex', event, -100, 100)} /></label>
 					<label>Facteur de pollution <input type="number" step="1" value={typeProperties.pollution ?? ''} placeholder="Défaut" onchange={(event) => setNumericProperty('pollution', event)} /></label>
+				</div>
+			{/if}
+			{#if isAgriculturalParcel && agriculturalZone}
+				<div class="type-editor agricultural-editor" aria-label="Paramètres de la parcelle agricole">
+					<strong>Exploitation agricole · modification = reprise en D1</strong>
+					<label>Type
+						<select value={agriculturalZone.specialization} onchange={setAgriculturalType}>
+							<option value="MAR">Maraîchage</option>
+							<option value="ELE">Élevage</option>
+							<option value="CER">Céréales</option>
+							<option value="VIT">Vigne</option>
+						</select>
+					</label>
+					<label>Production
+						<select value={agriculturalZone.productionMode} onchange={setAgriculturalMode}>
+							<option value="BIO">Biologique</option>
+							<option value="CONV">Conventionnelle</option>
+						</select>
+					</label>
 				</div>
 			{/if}
 			{#if canLockZone}
@@ -90,7 +122,7 @@
 	.type-editor { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem 1rem; padding-top:.2rem; }
 	.type-editor strong { color:#c9f3d5; }
 	.type-editor label { display:flex; align-items:center; gap:.4rem; color:#c9d8ee; }
-	.type-editor input { width:5.5rem; border:1px solid rgba(255,255,255,.25); border-radius:3px; padding:.2rem .3rem; background:rgba(255,255,255,.08); color:#fff; font:inherit; }
+	.type-editor input, .type-editor select { width:auto; min-width:6.5rem; border:1px solid rgba(255,255,255,.25); border-radius:3px; padding:.2rem .3rem; background:rgba(255,255,255,.08); color:#fff; font:inherit; }
 	.zone-lock { display:flex; align-items:center; gap:.45rem; color:#c9f3d5; font-weight:600; }
 	.zone-lock input { accent-color:#42a77e; }
 	.zone-lock-note { margin-left: 1.35rem; color: #aebed3; font-size: .65rem; }

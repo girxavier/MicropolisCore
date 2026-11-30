@@ -1,5 +1,9 @@
 import type { EditingTool, MainModule } from '../types/micropolisengine.d.js';
 
+export type AgriculturalFarmToolType = 'mar' | 'ele' | 'cer' | 'vit';
+export type AgriculturalFarmToolMode = 'bio' | 'conv';
+export type AgriculturalFarmToolId = `agriculture-${AgriculturalFarmToolType}-${AgriculturalFarmToolMode}-d${1 | 2 | 3 | 4 | 5}`;
+
 export type ToolId =
 	| 'query'
 	| 'bulldoze'
@@ -25,6 +29,8 @@ export type ToolId =
 	| 'res-houses' | 'res-building-1' | 'res-building-2' | 'res-building-3' | 'res-building-4'
 	| 'com-building-1' | 'com-building-2' | 'com-building-3' | 'com-building-4' | 'com-building-5'
 	| 'ind-building-1' | 'ind-building-2' | 'ind-building-3' | 'ind-building-4'
+	| 'agriculture'
+	| AgriculturalFarmToolId
 	| 'agriculture-maraichage-bio'
 	| 'agriculture-maraichage-bio-d1' | 'agriculture-maraichage-bio-d2' | 'agriculture-maraichage-bio-d3' | 'agriculture-maraichage-bio-d4' | 'agriculture-maraichage-bio-d5'
 	| 'agriculture-maraichage-conv'
@@ -84,8 +90,7 @@ export const GAME_TOOL_GROUPS: ToolGroup[] = [
 			{ id: 'res', label: 'Residential', shortcut: 'U', cost: 100 },
 			{ id: 'com', label: 'Commercial', shortcut: 'E', cost: 100 },
 			{ id: 'ind', label: 'Industrial', shortcut: 'T', cost: 100 },
-			{ id: 'agriculture-maraichage-bio', label: 'Maraîchage biologique', shortcut: '—', cost: 100 },
-			{ id: 'agriculture-maraichage-conv', label: 'Maraîchage conventionnel', shortcut: '—', cost: 100 },
+			{ id: 'agriculture', label: 'Agriculture', shortcut: '—', cost: 100 },
 		],
 	},
 	{
@@ -142,19 +147,17 @@ export const GAME_TOOL_GROUPS: ToolGroup[] = [
 	},
 	{
 		id: 'agriculture-buildings',
-		label: 'Parcelles agricoles · placement direct',
-		tools: [
-			{ id: 'agriculture-maraichage-bio-d1', label: 'Maraîchage BIO · D1', shortcut: '—', cost: 0 },
-			{ id: 'agriculture-maraichage-bio-d2', label: 'Maraîchage BIO · D2', shortcut: '—', cost: 0 },
-			{ id: 'agriculture-maraichage-bio-d3', label: 'Maraîchage BIO · D3', shortcut: '—', cost: 0 },
-			{ id: 'agriculture-maraichage-bio-d4', label: 'Maraîchage BIO · D4', shortcut: '—', cost: 0 },
-			{ id: 'agriculture-maraichage-bio-d5', label: 'Maraîchage BIO · D5', shortcut: '—', cost: 0 },
-			{ id: 'agriculture-maraichage-conv-d1', label: 'Maraîchage CONV · D1', shortcut: '—', cost: 0 },
-			{ id: 'agriculture-maraichage-conv-d2', label: 'Maraîchage CONV · D2', shortcut: '—', cost: 0 },
-			{ id: 'agriculture-maraichage-conv-d3', label: 'Maraîchage CONV · D3', shortcut: '—', cost: 0 },
-			{ id: 'agriculture-maraichage-conv-d4', label: 'Maraîchage CONV · D4', shortcut: '—', cost: 0 },
-			{ id: 'agriculture-maraichage-conv-d5', label: 'Maraîchage CONV · D5', shortcut: '—', cost: 0 },
-		],
+		label: 'Parcelles agricoles · édition précise',
+		tools: (['mar', 'ele', 'cer', 'vit'] as const).flatMap((crop) =>
+			(['bio', 'conv'] as const).flatMap((mode) =>
+				([1, 2, 3, 4, 5] as const).map((level) => ({
+					id: `agriculture-${crop}-${mode}-d${level}` as AgriculturalFarmToolId,
+					label: `${({ mar: 'Maraîchage', ele: 'Élevage', cer: 'Céréales', vit: 'Vigne' })[crop]} ${mode.toUpperCase()} · D${level}`,
+					shortcut: '—',
+					cost: 0
+				}))
+			)
+		),
 	},
 	{
 		id: 'terrain',
@@ -180,6 +183,7 @@ export function toolMenuLabel(tool: ToolDef): string {
 
 export function resolveEditingTool(module: MainModule, id: ToolId): EditingTool {
 	const t = module.EditingTool;
+	if (id === 'agriculture' || id.startsWith('agriculture-')) return t.TOOL_COMMERCIAL;
 	switch (id) {
 		case 'query':
 			return t.TOOL_QUERY;
@@ -241,22 +245,34 @@ export function resolveEditingTool(module: MainModule, id: ToolId): EditingTool 
 	}
 }
 
-/** Development level encoded by the selected maraîchage placement tool. */
+/** Development level encoded by a direct editor tool; game mode always starts at D1. */
 export function agriculturalLevelForTool(id: ToolId): number | null {
+	if (id === 'agriculture') return 1;
 	if (id === 'agriculture-maraichage-bio' || id === 'agriculture-maraichage-conv') return 0;
-	const match = /^agriculture-maraichage-(?:bio|conv)-d([1-5])$/.exec(id);
-	return match ? Number(match[1]) : null;
+	const modern = /^agriculture-(?:mar|ele|cer|vit)-(?:bio|conv)-d([1-5])$/.exec(id);
+	if (modern) return Number(modern[1]);
+	const legacy = /^agriculture-maraichage-(?:bio|conv)-d([1-5])$/.exec(id);
+	return legacy ? Number(legacy[1]) : null;
 }
 
-/** Production mode encoded by the selected maraîchage placement tool. */
+/** Exact crop type selected by a direct editor placement tool. */
+export function agriculturalSpecializationForTool(id: ToolId): 'MAR' | 'ELE' | 'CER' | 'VIT' | null {
+	const match = /^agriculture-(mar|ele|cer|vit)-(?:bio|conv)-d[1-5]$/.exec(id);
+	if (!match) return id.startsWith('agriculture-maraichage-') ? 'MAR' : null;
+	return ({ mar: 'MAR', ele: 'ELE', cer: 'CER', vit: 'VIT' } as const)[match[1] as 'mar' | 'ele' | 'cer' | 'vit'];
+}
+
+/** Production mode encoded by a direct editor placement tool; generic game placement is random. */
 export function agriculturalProductionModeForTool(id: ToolId): 'BIO' | 'CONV' | null {
+	const modern = /^agriculture-(?:mar|ele|cer|vit)-(bio|conv)-d[1-5]$/.exec(id);
+	if (modern) return modern[1] === 'bio' ? 'BIO' : 'CONV';
 	if (id === 'agriculture-maraichage-bio' || id.startsWith('agriculture-maraichage-bio-d')) return 'BIO';
 	if (id === 'agriculture-maraichage-conv' || id.startsWith('agriculture-maraichage-conv-d')) return 'CONV';
 	return null;
 }
 
 /** Tile footprint per tool — mirrors `gToolSize[]` in micropolis-engine `tool.cpp`. */
-const TOOL_FOOTPRINT_SIZE: Record<ToolId, number> = {
+const TOOL_FOOTPRINT_SIZE: Partial<Record<ToolId, number>> = {
 	query: 1,
 	clear: 1,
 	bulldoze: 1,
@@ -282,6 +298,7 @@ const TOOL_FOOTPRINT_SIZE: Record<ToolId, number> = {
 	'res-building-1': 3, 'res-building-2': 3, 'res-building-3': 3, 'res-building-4': 3,
 	'com-building-1': 3, 'com-building-2': 3, 'com-building-3': 3, 'com-building-4': 3, 'com-building-5': 3,
 	'ind-building-1': 3, 'ind-building-2': 3, 'ind-building-3': 3, 'ind-building-4': 3,
+	'agriculture': 3,
 	'agriculture-maraichage-bio': 3,
 	'agriculture-maraichage-bio-d1': 3, 'agriculture-maraichage-bio-d2': 3, 'agriculture-maraichage-bio-d3': 3,
 	'agriculture-maraichage-bio-d4': 3, 'agriculture-maraichage-bio-d5': 3,
@@ -323,7 +340,7 @@ export interface ToolFootprint {
  * Multi-tile buildings use engine `buildBuilding` anchor: top-left = center − (1, 1).
  */
 export function toolFootprintAtCenter(centerX: number, centerY: number, id: ToolId): ToolFootprint {
-	const size = TOOL_FOOTPRINT_SIZE[id];
+	const size = TOOL_FOOTPRINT_SIZE[id] ?? (id.startsWith('agriculture-') ? 3 : 1);
 	if (size <= 1) {
 		return { x: centerX, y: centerY, w: 1, h: 1 };
 	}

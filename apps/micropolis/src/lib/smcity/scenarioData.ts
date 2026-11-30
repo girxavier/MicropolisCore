@@ -1,16 +1,35 @@
 import referenceCatalog from '../../../../../content/micropolis/smcity/construction-types.json';
+import { AGRICULTURAL_LIFECYCLE_RULES } from './agriculturalProfiles';
 
 export type ScenarioPropertyValue = number | string | boolean | null;
 export type ConstructionProperties = Record<string, ScenarioPropertyValue>;
+export type AgriculturalDevelopmentLevel = 0 | 1 | 2 | 3 | 4 | 5;
+export type AgriculturalMarketLocalShare = 0 | 25 | 50 | 75 | 100;
+export type AgriculturalSpecializationId = 'MAR' | 'CER' | 'ELE' | 'VIT' | 'ARB' | 'POL' | 'HOR';
+
 export interface AgriculturalZone {
   id: string;
   x: number;
   y: number;
   level: number;
   monthsInStage: number;
-  specialization: 'MAR';
+  specialization: AgriculturalSpecializationId;
   productionMode: 'BIO' | 'CONV';
+  /** Normalized soil fertility carried between months; legacy parcels default to 1. */
+  soilFertility?: number;
+  /** Months since the current crop and production mode were assigned. */
+  activityAgeMonths?: number;
+  /** Last completed activity-age year at which a stage regression was applied. */
+  lastStageRegressionAgeYears?: number;
+  /** A crop rotation triggers gradual soil recovery until fertility reaches 1. */
+  soilRecoveryActive?: boolean;
 }
+
+export type AgriculturalMarketOrientations = Record<
+  string,
+  Partial<Record<AgriculturalDevelopmentLevel, AgriculturalMarketLocalShare>>
+>;
+
 export interface ScenarioData {
   schemaVersion: 1;
   scenarioId: string;
@@ -19,6 +38,10 @@ export interface ScenarioData {
   monthlyClimateIndices: Record<string, number>;
   lockedZones: Record<string, boolean>;
   agriculturalZones: Record<string, AgriculturalZone>;
+  /** Local harvest reserve carried between simulated months, in tonnes. */
+  agriculturalFoodStockTonnes?: number;
+  /** Local-market share by crop specialization and development stage; export is the complement. */
+  agriculturalMarketOrientations?: AgriculturalMarketOrientations;
 }
 export interface ScenarioSaveBundle {
   format: 'smcity-scenario-save';
@@ -34,9 +57,19 @@ export interface ScenarioSaveBundle {
 
 const STORAGE_PREFIX = 'smcity:scenario-data:v1:';
 const commonProperties = (referenceCatalog as { commonProperties: string[] }).commonProperties;
+const allowedMarketShares = new Set<number>([0, 25, 50, 75, 100]);
 
 export function createEmptyScenarioData(scenarioId: string): ScenarioData {
-  return { schemaVersion: 1, scenarioId, updatedAt: new Date(0).toISOString(), constructionTypes: {}, monthlyClimateIndices: {}, lockedZones: {}, agriculturalZones: {} };
+  return {
+    schemaVersion: 1,
+    scenarioId,
+    updatedAt: new Date(0).toISOString(),
+    constructionTypes: {},
+    monthlyClimateIndices: {},
+    lockedZones: {},
+    agriculturalZones: {},
+    agriculturalMarketOrientations: {}
+  };
 }
 
 export function normalizeScenarioId(value: string): string {
@@ -102,10 +135,76 @@ export function updateScenarioTypeProperty(
   };
 }
 
+/** Read the persisted local-market share for a crop type and stage. */
+export function getAgriculturalMarketLocalShare(
+  data: ScenarioData,
+  specialization: AgriculturalSpecializationId,
+  level: AgriculturalDevelopmentLevel
+): AgriculturalMarketLocalShare | undefined {
+  return data.agriculturalMarketOrientations?.[specialization]?.[level];
+}
+
+/**
+ * Set one of the five agreed market-allocation positions.
+ * Export share is derived as 100 - local share, so the two destinations always sum to 100%.
+ */
+export function updateAgriculturalMarketOrientation(
+  data: ScenarioData,
+  specialization: AgriculturalSpecializationId,
+  level: AgriculturalDevelopmentLevel,
+  localShare: AgriculturalMarketLocalShare
+): ScenarioData {
+  if (!allowedMarketShares.has(localShare)) throw new RangeError('Market share must be 0, 25, 50, 75 or 100');
+  return {
+    ...data,
+    updatedAt: new Date().toISOString(),
+    agriculturalMarketOrientations: {
+      ...(data.agriculturalMarketOrientations ?? {}),
+      [specialization]: {
+        ...(data.agriculturalMarketOrientations?.[specialization] ?? {}),
+        [level]: localShare
+      }
+    }
+  };
+}
+
+/**
+ * Creates a new game-mode parcel with a uniformly random crop and production mode.
+ * The RNG parameter keeps the rule deterministic in tests; normal gameplay uses Math.random.
+ * New parcels always start at D1. The editor supplies its explicitly selected values.
+ */
+export function createRandomAgriculturalZone(
+  x: number,
+  y: number,
+  random: () => number = Math.random
+): AgriculturalZone {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 1 || y < 1) {
+    throw new RangeError('Invalid agricultural zone coordinates');
+  }
+  const cropTypes = ['MAR', 'ELE', 'CER', 'VIT'] as const;
+  const modes = ['BIO', 'CONV'] as const;
+  const cropRoll = random();
+  const modeRoll = random();
+  if (![cropRoll, modeRoll].every(value => Number.isFinite(value) && value >= 0 && value < 1)) {
+    throw new RangeError('Random source must return values in [0, 1)');
+  }
+  return {
+    id: `${x},${y}`, x, y, level: 1, monthsInStage: 0,
+    specialization: cropTypes[Math.floor(cropRoll * cropTypes.length)],
+    productionMode: modes[Math.floor(modeRoll * modes.length)],
+    soilFertility: 1, activityAgeMonths: 0,
+    lastStageRegressionAgeYears: 0, soilRecoveryActive: false
+  };
+}
 export function upsertAgriculturalZone(data: ScenarioData, zone: AgriculturalZone): ScenarioData {
   if (!Number.isInteger(zone.x) || !Number.isInteger(zone.y) || zone.x < 1 || zone.y < 1 ||
       !Number.isInteger(zone.level) || zone.level < 0 || zone.level > 5 ||
-      !Number.isInteger(zone.monthsInStage) || zone.monthsInStage < 0 || zone.monthsInStage > 11) {
+      !Number.isInteger(zone.monthsInStage) || zone.monthsInStage < 0 || zone.monthsInStage > 11 ||
+      !(zone.specialization === 'MAR' || zone.specialization === 'CER' || zone.specialization === 'ELE' || zone.specialization === 'VIT') ||
+      !(zone.productionMode === 'BIO' || zone.productionMode === 'CONV') ||
+      (zone.soilFertility !== undefined && (!Number.isFinite(zone.soilFertility) || zone.soilFertility < 0 || zone.soilFertility > 1)) ||
+      (zone.activityAgeMonths !== undefined && (!Number.isInteger(zone.activityAgeMonths) || zone.activityAgeMonths < 0)) ||
+      (zone.lastStageRegressionAgeYears !== undefined && (!Number.isInteger(zone.lastStageRegressionAgeYears) || zone.lastStageRegressionAgeYears < 0))) {
     throw new RangeError('Invalid agricultural zone');
   }
   const id = `${zone.x},${zone.y}`;
@@ -119,26 +218,94 @@ export function removeAgriculturalZone(data: ScenarioData, x: number, y: number)
 }
 
 /** Advance each active farm by one simulated month; one development stage takes 12 months. */
+/**
+ * Change crop or production mode. The new activity gets a fresh age counter,
+ * while the physical soil state is retained and starts recovering gradually.
+ */
+export function changeAgriculturalAssignment(
+  data: ScenarioData,
+  x: number,
+  y: number,
+  specialization: AgriculturalSpecializationId,
+  productionMode: 'BIO' | 'CONV'
+): ScenarioData {
+  const key = `${x},${y}`;
+  const zone = data.agriculturalZones?.[key];
+  if (!zone) throw new Error(`No agricultural parcel at ${key}`);
+  if (zone.specialization === specialization && zone.productionMode === productionMode) return data;
+  return {
+    ...data,
+    updatedAt: new Date().toISOString(),
+    agriculturalZones: {
+      ...data.agriculturalZones,
+      [key]: {
+        ...zone,
+        specialization,
+        productionMode,
+        level: 1,
+        activityAgeMonths: 0,
+        lastStageRegressionAgeYears: 0,
+        monthsInStage: 0,
+        soilRecoveryActive: true
+      }
+    }
+  };
+}
+
+/**
+ * Advance every farm by one simulated month.
+ * Soil exhaustion starts after 10 years in conventional farming and 20 in BIO.
+ * The first stage regression occurs at 20/30 years respectively, then once
+ * at each yearly anniversary. A locked parcel can decline but cannot grow.
+ */
 export function advanceAgriculturalDevelopment(data: ScenarioData): ScenarioData {
   const current = data.agriculturalZones ?? {};
   if (Object.keys(current).length === 0) return data;
-  let changed = false;
   const agriculturalZones: Record<string, AgriculturalZone> = {};
   for (const [key, zone] of Object.entries(current)) {
-    // Query locks stop upward stage progression for farms just as they stop
-    // density increases for R/C/I zones. A future agricultural decline rule
-    // remains independent and must still be allowed to reduce the level.
-    if (data.lockedZones?.[key] || zone.level >= 5) {
-      agriculturalZones[key] = zone;
+    const activityAgeMonths = (zone.activityAgeMonths ?? 0) + 1;
+    const ageYears = Math.floor(activityAgeMonths / 12);
+    const locked = data.lockedZones?.[key] === true;
+    const blockedSoilDelayYears = locked
+      ? ({ 1: 20, 2: 15, 3: 10 } as const)[zone.level as 1 | 2 | 3] ?? 0
+      : 0;
+    const regressionThreshold =
+      AGRICULTURAL_LIFECYCLE_RULES.firstStageRegressionAfterYears[zone.productionMode] +
+      blockedSoilDelayYears;
+    const lastRegressionYear = zone.lastStageRegressionAgeYears ?? 0;
+    const shouldRegress = zone.level > 0 && ageYears >= regressionThreshold && ageYears > lastRegressionYear &&
+      (ageYears - regressionThreshold) % AGRICULTURAL_LIFECYCLE_RULES.stageRegressionIntervalYears === 0;
+    const recoveringFertility = zone.soilRecoveryActive
+      ? Math.min(1, (zone.soilFertility ?? 1) + AGRICULTURAL_LIFECYCLE_RULES.soilRecoveryPerMonthAfterChange)
+      : zone.soilFertility;
+
+    if (shouldRegress) {
+      agriculturalZones[key] = {
+        ...zone,
+        activityAgeMonths,
+        level: Math.max(0, zone.level - 1),
+        monthsInStage: zone.level > 0 ? 0 : zone.monthsInStage,
+        lastStageRegressionAgeYears: ageYears,
+        soilFertility: recoveringFertility,
+        soilRecoveryActive: Boolean(zone.soilRecoveryActive && (recoveringFertility ?? 1) < 1)
+      };
       continue;
     }
+
     const elapsed = zone.monthsInStage + 1;
-    agriculturalZones[key] = elapsed >= 12
-      ? { ...zone, level: zone.level + 1, monthsInStage: 0 }
-      : { ...zone, monthsInStage: elapsed };
-    changed = true;
+    const canGrow = !locked && zone.level < 5;
+    const nextLevel = canGrow && elapsed >= 12 ? zone.level + 1 : zone.level;
+    const nextMonthsInStage = canGrow && elapsed >= 12 ? 0 : canGrow ? elapsed : zone.monthsInStage;
+    agriculturalZones[key] = {
+      ...zone,
+      activityAgeMonths,
+      level: nextLevel,
+      monthsInStage: nextMonthsInStage,
+      soilFertility: recoveringFertility,
+      soilRecoveryActive: Boolean(zone.soilRecoveryActive && (recoveringFertility ?? 1) < 1)
+    };
   }
-  return changed ? { ...data, updatedAt: new Date().toISOString(), agriculturalZones } : data;
+  return { ...data, updatedAt: new Date().toISOString(), agriculturalZones };
 }
 
 export function serializeScenarioSave(bundle: ScenarioSaveBundle): string {
@@ -166,7 +333,15 @@ export function loadScenarioData(scenarioId: string): ScenarioData {
     if (parsed.schemaVersion !== 1 || !parsed.constructionTypes || typeof parsed.constructionTypes !== 'object') {
       return createEmptyScenarioData(scenarioId);
     }
-    return { ...parsed, scenarioId, monthlyClimateIndices: parsed.monthlyClimateIndices ?? {}, lockedZones: parsed.lockedZones ?? {}, agriculturalZones: parsed.agriculturalZones ?? {} };
+    return {
+      ...parsed,
+      scenarioId,
+      monthlyClimateIndices: parsed.monthlyClimateIndices ?? {},
+      lockedZones: parsed.lockedZones ?? {},
+      agriculturalZones: parsed.agriculturalZones ?? {},
+      agriculturalFoodStockTonnes: Number.isFinite(parsed.agriculturalFoodStockTonnes) && (parsed.agriculturalFoodStockTonnes ?? 0) >= 0 ? parsed.agriculturalFoodStockTonnes : 0,
+      agriculturalMarketOrientations: parsed.agriculturalMarketOrientations ?? {}
+    };
   } catch {
     return createEmptyScenarioData(scenarioId);
   }

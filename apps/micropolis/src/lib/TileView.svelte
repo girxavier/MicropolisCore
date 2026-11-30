@@ -24,8 +24,8 @@
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
   import { toolState } from '$lib/ToolState.svelte';
   import { editorModeState } from '$lib/EditorMode.svelte';
-  import { resolveEditingTool, resolveDirectBuildingCenterTile, agriculturalLevelForTool, agriculturalProductionModeForTool, toolCursor, TOOL_BY_SHORTCUT } from '$lib/gameTools';
-  import { loadScenarioData, removeAgriculturalZone, saveScenarioData, upsertAgriculturalZone } from '$lib/smcity/scenarioData';
+  import { resolveEditingTool, resolveDirectBuildingCenterTile, agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, toolCursor, TOOL_BY_SHORTCUT } from '$lib/gameTools';
+  import { createRandomAgriculturalZone, loadScenarioData, removeAgriculturalZone, saveScenarioData, upsertAgriculturalZone } from '$lib/smcity/scenarioData';
   import {
     syncViewportScreenScale,
     panToKeepWorldAtScreen,
@@ -48,30 +48,36 @@
   // Map tile IDs are 10-bit values (0–1023); MOP data selects the tileset (0–9).
   // Keeping tileCount and tilesPerSet at 1024 makes the renderer calculate
   // 32 rows per set and select the correct 512×512 block from the atlas.
-  // Nine unused engine tile IDs reserved for agriculture; avoid 841–843 (fountain animation). MOP values 1–6 identify D0–D5.
-  // The aliases point back to the exact 3×3 groups authored in all.png:
-  // columns 3–20, rows 31–33. Row 31 belongs to atlas set 0; rows 32–33 to set 1.
+  // Nine unused engine tile IDs reserved for agriculture; avoid 841–843 (fountain animation).
+  // MOP values 1–6 identify D0–D5. BIO and conventional parcels deliberately
+  // share the same sprite series: their differences belong to the simulation,
+  // not to a fragile post-render colour filter.
+  // In all.png, each crop occupies six adjacent 3×3 groups (D0–D5):
+  // columns 3–20; MAR rows 31–33, ELE rows 34–36, CER rows 37–39,
+  // and VIT rows 40–42. Rows 32+ continue in the next 512px atlas tileset.
   const agricultureMapTileIds = [53, 54, 55, 223, 610, 611, 1020, 1021, 1022] as const;
-  const agricultureTileAliases: Record<string, { tileId: number; tileSet: number; desaturate?: number }> = {};
-  for (let stage = 0; stage < 6; stage++) {
-    for (let dy = 0; dy < 3; dy++) {
-      for (let dx = 0; dx < 3; dx++) {
-        const sourceColumn = 3 + stage * 3 + dx;
-        const sourceRow = 31 + dy;
-        const sourceSet = Math.floor(sourceRow / 32);
-        const sourceLocalRow = sourceRow % 32;
-        const sourceTileId = sourceLocalRow * 32 + sourceColumn;
-        const mapTileId = agricultureMapTileIds[dy * 3 + dx];
-        agricultureTileAliases[`${stage + 1}:${mapTileId}`] = {
-          tileId: sourceTileId,
-          tileSet: sourceSet,
-        };
-        // Conventional plots reuse the same sprites with a restrained 22% desaturation.
-        agricultureTileAliases[`${stage + 7}:${mapTileId}`] = {
-          tileId: sourceTileId,
-          tileSet: sourceSet,
-          desaturate: 0.22,
-        };
+  const agriculturalCropRowStart: Record<'MAR' | 'ELE' | 'CER' | 'VIT', number> = {
+    MAR: 31,
+    ELE: 34,
+    CER: 37,
+    VIT: 40,
+  };
+  const agricultureTileAliases: Record<string, { tileId: number; tileSet: number }> = {};
+  for (const [specialization, firstRow] of Object.entries(agriculturalCropRowStart) as Array<[keyof typeof agriculturalCropRowStart, number]>) {
+    for (let stage = 0; stage < 6; stage++) {
+      for (let dy = 0; dy < 3; dy++) {
+        for (let dx = 0; dx < 3; dx++) {
+          const sourceColumn = 3 + stage * 3 + dx;
+          const sourceRow = firstRow + dy;
+          const sourceSet = Math.floor(sourceRow / 32);
+          const sourceLocalRow = sourceRow % 32;
+          const sourceTileId = sourceLocalRow * 32 + sourceColumn;
+          const mapTileId = agricultureMapTileIds[dy * 3 + dx];
+          agricultureTileAliases[`${stage + 1 + (specialization === 'MAR' ? 0 : specialization === 'ELE' ? 6 : specialization === 'CER' ? 12 : 18)}:${mapTileId}`] = {
+            tileId: sourceTileId,
+            tileSet: sourceSet,
+          };
+        }
       }
     }
   }
@@ -443,9 +449,12 @@
         for (let dx = 0; dx < 3; dx++) {
           const index = (left + dx) * engine.WORLD_H + top + dy;
           map[index] = agricultureMapTileIds[dy * 3 + dx];
-          // MOP 1–6 select organic sprites; 7–12 select the same sprites
-          // with a subtle desaturation for conventional production.
-          mop[index] = zone.level + (zone.productionMode === 'CONV' ? 7 : 1);
+          // MOP ranges 1–6, 7–12, 13–18 and 19–24 select MAR, ELE, CER and VIT.
+          // BIO and CONV share the same range and therefore the same sprites.
+          const cropOffset = zone.specialization === 'ELE' ? 6
+            : zone.specialization === 'CER' ? 12
+              : zone.specialization === 'VIT' ? 18 : 0;
+          mop[index] = zone.level + 1 + cropOffset;
         }
       }
     }
@@ -572,6 +581,7 @@
     const fundsBefore = micropolis.totalFunds;
     const agriculturalLevel = agriculturalLevelForTool(toolState.activeToolId);
     const agriculturalProductionMode = agriculturalProductionModeForTool(toolState.activeToolId);
+    const agriculturalSpecialization = agriculturalSpecializationForTool(toolState.activeToolId);
     const agriculturalScenarioId = micropolisReactive.cityFileName || micropolisReactive.cityName || 'default';
     const agriculturalDataBefore = loadScenarioData(agriculturalScenarioId);
     const directBuildingCenter = editorModeState.active
@@ -653,11 +663,18 @@
           for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) {
             micropolisReactive.poke.setTile(left + dx, top + dy, eng.Tiles.DIRT.value);
           }
-          const data = upsertAgriculturalZone(agriculturalDataBefore!, {
-            id: `${tileX},${tileY}`, x: tileX, y: tileY,
-            level: agriculturalLevel, monthsInStage: 0,
-            specialization: 'MAR', productionMode: agriculturalProductionMode ?? 'BIO'
-          });
+          // In normal game mode the player only chooses Agriculture: crop and
+          // BIO/conventional mode are assigned once at random for this parcel.
+          // In editor mode the selected direct-placement tool supplies every field.
+          const newParcel = editorModeState.active
+            ? {
+                id: `${tileX},${tileY}`, x: tileX, y: tileY,
+                level: agriculturalLevel, monthsInStage: 0,
+                specialization: agriculturalSpecialization ?? 'MAR',
+                productionMode: agriculturalProductionMode ?? 'BIO'
+              }
+            : createRandomAgriculturalZone(tileX, tileY);
+          const data = upsertAgriculturalZone(agriculturalDataBefore!, newParcel);
           saveScenarioData(data);
           if (cost > 0) micropolisReactive.poke.setFunds(micropolis.totalFunds - cost);
           micropolisReactive.poke.updateMaps();

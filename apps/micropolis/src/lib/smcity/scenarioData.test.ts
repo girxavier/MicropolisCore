@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   createEmptyScenarioData,
+  createRandomAgriculturalZone,
   advanceAgriculturalDevelopment,
+  changeAgriculturalAssignment,
   upsertAgriculturalZone,
   getScenarioTypeProperties,
   normalizeScenarioId,
@@ -12,10 +14,20 @@ import {
   getScenarioZoneLock,
   parseScenarioSave,
   serializeScenarioSave,
-  updateScenarioTypeProperty
+  updateScenarioTypeProperty,
+  getAgriculturalMarketLocalShare,
+  updateAgriculturalMarketOrientation
 } from './scenarioData';
 
 describe('SmCity scenario data', () => {
+  it('randomly assigns one crop and one production mode to new game parcels', () => {
+    const first = createRandomAgriculturalZone(20, 30, () => 0);
+    expect(first).toMatchObject({ level: 1, specialization: 'MAR', productionMode: 'BIO' });
+    const last = createRandomAgriculturalZone(21, 30, () => 0.999999);
+    expect(last).toMatchObject({ level: 1, specialization: 'VIT', productionMode: 'CONV' });
+    expect(() => createRandomAgriculturalZone(20, 30, () => 1)).toThrow(RangeError);
+  });
+
   it('normalizes scenario IDs from city file names', () => {
     expect(normalizeScenarioId('/cities/Orleans.cty')).toBe('orleans');
   });
@@ -55,6 +67,57 @@ describe('SmCity scenario data', () => {
     expect(data.agriculturalZones['20,30'].level).toBe(5);
   });
 
+  it('regresses conventional farms at 20 years and once every year thereafter', () => {
+    let data = createEmptyScenarioData('orleans');
+    data = upsertAgriculturalZone(data, {
+      id: '20,30', x: 20, y: 30, level: 5, monthsInStage: 0,
+      specialization: 'MAR', productionMode: 'CONV', activityAgeMonths: 239
+    });
+    data = advanceAgriculturalDevelopment(data);
+    expect(data.agriculturalZones['20,30'].level).toBe(4);
+    expect(data.agriculturalZones['20,30'].activityAgeMonths).toBe(240);
+    for (let month = 0; month < 11; month += 1) data = advanceAgriculturalDevelopment(data);
+    expect(data.agriculturalZones['20,30'].level).toBe(4);
+    data = advanceAgriculturalDevelopment(data);
+    expect(data.agriculturalZones['20,30'].level).toBe(3);
+    expect(data.agriculturalZones['20,30'].lastStageRegressionAgeYears).toBe(21);
+  });
+
+  it('regresses BIO farms from 30 years, then annually', () => {
+    let data = createEmptyScenarioData('orleans');
+    data = upsertAgriculturalZone(data, {
+      id: '20,30', x: 20, y: 30, level: 5, monthsInStage: 0,
+      specialization: 'MAR', productionMode: 'BIO', activityAgeMonths: 359
+    });
+    data = advanceAgriculturalDevelopment(data);
+    expect(data.agriculturalZones['20,30'].level).toBe(4);
+    expect(data.agriculturalZones['20,30'].activityAgeMonths).toBe(360);
+    for (let month = 0; month < 12; month += 1) data = advanceAgriculturalDevelopment(data);
+    expect(data.agriculturalZones['20,30'].level).toBe(3);
+  });
+
+  it('resets activity age and starts soil recovery when crop or mode changes', () => {
+    let data = createEmptyScenarioData('orleans');
+    data = upsertAgriculturalZone(data, {
+      id: '20,30', x: 20, y: 30, level: 4, monthsInStage: 7,
+      specialization: 'MAR', productionMode: 'CONV',
+      soilFertility: 0.6, activityAgeMonths: 240, lastStageRegressionAgeYears: 20
+    });
+    data = updateScenarioZoneLock(data, 20, 30, true);
+    data = changeAgriculturalAssignment(data, 20, 30, 'ELE', 'BIO');
+    const changed = data.agriculturalZones['20,30'];
+    expect(changed.specialization).toBe('ELE');
+    expect(changed.productionMode).toBe('BIO');
+    expect(changed.activityAgeMonths).toBe(0);
+    expect(changed.lastStageRegressionAgeYears).toBe(0);
+    expect(changed.level).toBe(1);
+    expect(changed.soilFertility).toBe(0.6);
+    expect(changed.soilRecoveryActive).toBe(true);
+    expect(getScenarioZoneLock(data, 20, 30)).toBe(true);
+    data = advanceAgriculturalDevelopment(data);
+    expect(data.agriculturalZones['20,30'].soilFertility).toBeCloseTo(0.61);
+  });
+
   it('prevents an agricultural parcel from advancing while its Query lock is active', () => {
     let data = createEmptyScenarioData('orleans');
     data = upsertAgriculturalZone(data, {
@@ -68,6 +131,39 @@ describe('SmCity scenario data', () => {
     const unlocked = advanceAgriculturalDevelopment(updateScenarioZoneLock(locked, 20, 30, false));
     expect(unlocked.agriculturalZones['20,30'].level).toBe(3);
     expect(unlocked.agriculturalZones['20,30'].monthsInStage).toBe(0);
+  });
+
+
+  it('adds the D1/D2/D3 blocked-soil delay before the first regression', () => {
+    const cases = [
+      { level: 1 as const, extraYears: 20 },
+      { level: 2 as const, extraYears: 15 },
+      { level: 3 as const, extraYears: 10 }
+    ];
+    for (const item of cases) {
+      let data = createEmptyScenarioData('orleans');
+      data = upsertAgriculturalZone(data, {
+        id: '20,30', x: 20, y: 30, level: item.level, monthsInStage: 0,
+        specialization: 'MAR', productionMode: 'CONV', activityAgeMonths: (20 + item.extraYears) * 12 - 1
+      });
+      data = updateScenarioZoneLock(data, 20, 30, true);
+      data = advanceAgriculturalDevelopment(data);
+      expect(data.agriculturalZones['20,30'].level).toBe(item.level - 1);
+    }
+  });
+
+
+  it('does not delay soil exhaustion or regression at blocked D4/D5', () => {
+    for (const level of [4, 5] as const) {
+      let data = createEmptyScenarioData('orleans');
+      data = upsertAgriculturalZone(data, {
+        id: '20,30', x: 20, y: 30, level, monthsInStage: 0,
+        specialization: 'MAR', productionMode: 'CONV', activityAgeMonths: 239
+      });
+      data = updateScenarioZoneLock(data, 20, 30, true);
+      data = advanceAgriculturalDevelopment(data);
+      expect(data.agriculturalZones['20,30'].level).toBe(level - 1);
+    }
   });
 
   it('records city climate indices above 100 without clamping', () => {
@@ -112,5 +208,40 @@ describe('SmCity scenario data', () => {
     expect(restored.constructionTypes['R.D1'].climateIndex).toBe(-20);
     expect(getScenarioZoneLock(restored, 12, 34)).toBe(true);
     expect(getScenarioZoneLock(restored, 16, 34)).toBe(true);
+  });
+});
+
+
+describe('Agricultural market allocation policy', () => {
+  it('stores the five agreed local/export positions independently for each crop stage', () => {
+    let data = createEmptyScenarioData('orleans');
+    const shares = [100, 75, 50, 25, 0] as const;
+    shares.forEach((share, index) => {
+      data = updateAgriculturalMarketOrientation(data, 'MAR', index as 0 | 1 | 2 | 3 | 4, share);
+    });
+    expect(getAgriculturalMarketLocalShare(data, 'MAR', 0)).toBe(100);
+    expect(getAgriculturalMarketLocalShare(data, 'MAR', 1)).toBe(75);
+    expect(getAgriculturalMarketLocalShare(data, 'MAR', 2)).toBe(50);
+    expect(getAgriculturalMarketLocalShare(data, 'MAR', 3)).toBe(25);
+    expect(getAgriculturalMarketLocalShare(data, 'MAR', 4)).toBe(0);
+    expect(getAgriculturalMarketLocalShare(data, 'CER', 1)).toBeUndefined();
+  });
+
+  it('rejects any market share outside the five supported positions', () => {
+    expect(() => updateAgriculturalMarketOrientation(
+      createEmptyScenarioData('orleans'), 'MAR', 1, 60 as 0 | 25 | 50 | 75 | 100
+    )).toThrow(RangeError);
+  });
+
+  it('preserves market orientations in scenario save exports', () => {
+    let scenario = createEmptyScenarioData('orleans');
+    scenario = updateAgriculturalMarketOrientation(scenario, 'CER', 3, 25);
+    const serialized = serializeScenarioSave({
+      format: 'smcity-scenario-save',
+      version: 1,
+      scenario,
+      game: { cityFileName: 'orleans.cty', cityName: 'Orléans', cityYear: 2026, cityMonth: 0 }
+    });
+    expect(parseScenarioSave(serialized).scenario.agriculturalMarketOrientations?.CER?.[3]).toBe(25);
   });
 });
