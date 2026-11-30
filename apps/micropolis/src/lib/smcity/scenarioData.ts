@@ -23,6 +23,12 @@ export interface AgriculturalZone {
   lastStageRegressionAgeYears?: number;
   /** A crop rotation triggers gradual soil recovery until fertility reaches 1. */
   soilRecoveryActive?: boolean;
+  /** Physical harvest produced during the most recent simulated month, in tonnes. */
+  lastMonthlyProductionTonnes?: number;
+  /** Cumulative physical production since this parcel was created. */
+  cumulativeProductionTonnes?: number;
+  /** Calendar month of the most recent non-zero harvest, formatted YYYY-MM. */
+  lastProductionDate?: string;
 }
 
 export type AgriculturalMarketOrientations = Record<
@@ -246,6 +252,7 @@ export function changeAgriculturalAssignment(
         activityAgeMonths: 0,
         lastStageRegressionAgeYears: 0,
         monthsInStage: 0,
+        lastMonthlyProductionTonnes: 0,
         soilRecoveryActive: true
       }
     }

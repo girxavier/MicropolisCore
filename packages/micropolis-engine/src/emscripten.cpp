@@ -1213,6 +1213,9 @@ function createTypedArrayFromMap(mapInstance) {
     .property("roadEffect", &Micropolis::roadEffect)
     .property("policeEffect", &Micropolis::policeEffect)
     .property("fireEffect", &Micropolis::fireEffect)
+    .property("roadPercent", &Micropolis::roadPercent)
+    .property("policePercent", &Micropolis::policePercent)
+    .property("firePercent", &Micropolis::firePercent)
 
     // User Interface and Preferences
     .property("autoGoto", &Micropolis::autoGoto)
@@ -1265,6 +1268,14 @@ function createTypedArrayFromMap(mapInstance) {
 
     // Game State and Data Access
     .function("getTile", &Micropolis::getTile)
+    .function("getPollutionMap", +[](Micropolis &self) {
+        // PollutionDensityMap is a 2x2-cluster grid; return its 60x50 cells in column-major order.
+        emscripten::val values = emscripten::val::array();
+        const Byte *base = self.pollutionDensityMap.getBase();
+        const int count = self.pollutionDensityMap.MAP_W * self.pollutionDensityMap.MAP_H;
+        for (int i = 0; i < count; ++i) values.set(i, base[i]);
+        return values;
+    })
     .function("getPowerGrid", &Micropolis::getPowerGrid)
     .function("setTile", &Micropolis::setTile)
     .function("setFunds", &Micropolis::setFunds)

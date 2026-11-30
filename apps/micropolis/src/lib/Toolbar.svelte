@@ -148,6 +148,9 @@
 			? (editorModeState.active ? 'FERMER DONNÉES & SCÉNARIOS' : 'FERMER SCÉNARIOS')
 			: (editorModeState.active ? 'DONNÉES & SCÉNARIOS' : 'SCÉNARIOS')}
 	</button>
+	{#if !editorModeState.active}
+		<button type="button" class="mode-toggle" onclick={() => micropolisReactive.openStatistics()}>STATISTIQUES · CARTOGRAPHIE</button>
+	{/if}
 	{#if editorModeState.active}
 		<div class="tool-group-label">Carte et terrain</div>
 		<button type="button" class="tool-item clear-tool" onclick={() => selectTool('clear')}>CLEAR · Terre nue</button>
