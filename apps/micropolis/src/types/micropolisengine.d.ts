@@ -411,6 +411,7 @@ export interface Micropolis extends ClassHandle {
   setDoAnimation(_0: boolean): void;
   doNewGame(): void;
   doBudget(): void;
+  applyBudget(): void;
   doScoreCard(): void;
   updateFunds(): void;
   setPasses(_0: number): void;
