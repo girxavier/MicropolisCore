@@ -50,6 +50,20 @@ describe('SmCity scenario data', () => {
     });
   });
 
+  it('starts the farm lifecycle when an old anonymous Zone A is first specialized', () => {
+    let data = createEmptyScenarioData('orleans');
+    data = upsertAgriculturalZone(data, createUndeterminedAgriculturalZone(23, 30));
+    for (let month = 0; month < 240; month += 1) data = advanceAgriculturalDevelopment(data, 0);
+    data = advanceAgriculturalDevelopment(data, 250, () => 0);
+    expect(data.agriculturalZones['23,30']).toMatchObject({
+      level: 1, activityAgeMonths: 0, lastStageRegressionAgeYears: 0,
+      specialization: 'MAR', productionMode: 'BIO'
+    });
+    data = advanceAgriculturalDevelopment(data, 250);
+    expect(data.agriculturalZones['23,30'].level).toBe(1);
+    expect(data.agriculturalZones['23,30'].activityAgeMonths).toBe(1);
+  });
+
   it('draws the crop and production mode independently and uniformly at first development', () => {
     let data = createEmptyScenarioData('orleans');
     data = upsertAgriculturalZone(data, createUndeterminedAgriculturalZone(21, 30));
