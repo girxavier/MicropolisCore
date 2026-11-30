@@ -1,6 +1,6 @@
 <script lang="ts">
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
-  import { loadScenarioData, saveScenarioData, updateMunicipalBudgetPolicy, updateMunicipalPolicy } from '$lib/smcity/scenarioData';
+  import { loadScenarioData, saveScenarioData, scheduleAnnualBudget } from '$lib/smcity/scenarioData';
 
   let tab = $state<'budget'|'statistics'|'cartography'>('budget');
   let tax = $state(7);
@@ -25,23 +25,23 @@
   }
 
   function loadDraft() {
-    let saved: Record<string, number> = {};
+    let saved: Record<string, number | string> = {};
     try {
-      saved = JSON.parse(localStorage.getItem(scenarioStorageKey()) ?? '{}') ?? {};
+      saved = (JSON.parse(localStorage.getItem(scenarioStorageKey()) ?? '{}') ?? {}) as Record<string, number | string>;
     } catch { /* use the engine's current budget */ }
-    tax = saved.tax ?? engine?.cityTax ?? 7;
-    roads = saved.roads ?? Math.round((engine?.roadPercent ?? 1) * 100);
-    fire = saved.fire ?? Math.round((engine?.firePercent ?? 1) * 100);
-    police = saved.police ?? Math.round((engine?.policePercent ?? 1) * 100);
+    tax = typeof saved.tax === 'number' ? saved.tax : engine?.cityTax ?? 7;
+    roads = typeof saved.roads === 'number' ? saved.roads : Math.round((engine?.roadPercent ?? 1) * 100);
+    fire = typeof saved.fire === 'number' ? saved.fire : Math.round((engine?.firePercent ?? 1) * 100);
+    police = typeof saved.police === 'number' ? saved.police : Math.round((engine?.policePercent ?? 1) * 100);
     const scenario = loadScenarioData(micropolisReactive.cityFileName || micropolisReactive.cityName || 'default');
-    education = scenario.municipalBudgetPolicy?.education ?? saved.education ?? 15;
-    culture = scenario.municipalBudgetPolicy?.culture ?? saved.culture ?? 15;
-    leisure = scenario.municipalBudgetPolicy?.leisure ?? saved.leisure ?? 15;
-    housingPolicy = scenario.municipalPolicy?.housing ?? 'balanced';
-    economyPolicy = scenario.municipalPolicy?.economy ?? 'balanced';
-    climatePolicy = scenario.municipalPolicy?.climate ?? 'balanced';
-    agriculturePolicy = scenario.municipalPolicy?.agriculture ?? 'balanced';
-    mobilityPolicy = scenario.municipalPolicy?.mobility ?? 'balanced';
+    education = typeof saved.education === 'number' ? saved.education : scenario.municipalBudgetPolicy?.education ?? 15;
+    culture = typeof saved.culture === 'number' ? saved.culture : scenario.municipalBudgetPolicy?.culture ?? 15;
+    leisure = typeof saved.leisure === 'number' ? saved.leisure : scenario.municipalBudgetPolicy?.leisure ?? 15;
+    housingPolicy = (saved.housingPolicy as typeof housingPolicy) ?? scenario.municipalPolicy?.housing ?? 'balanced';
+    economyPolicy = (saved.economyPolicy as typeof economyPolicy) ?? scenario.municipalPolicy?.economy ?? 'balanced';
+    climatePolicy = (saved.climatePolicy as typeof climatePolicy) ?? scenario.municipalPolicy?.climate ?? 'balanced';
+    agriculturePolicy = (saved.agriculturePolicy as typeof agriculturePolicy) ?? scenario.municipalPolicy?.agriculture ?? 'balanced';
+    mobilityPolicy = (saved.mobilityPolicy as typeof mobilityPolicy) ?? scenario.municipalPolicy?.mobility ?? 'balanced';
   }
 
   $effect(() => {
@@ -49,28 +49,29 @@
   });
 
   function persist() {
-    localStorage.setItem(scenarioStorageKey(), JSON.stringify({ tax, roads, fire, police }));
-    const scenarioId = micropolisReactive.cityFileName || micropolisReactive.cityName || 'default';
-    const scenario = loadScenarioData(scenarioId);
-    const withBudget = updateMunicipalBudgetPolicy(scenario, { education, culture, leisure });
-    saveScenarioData(updateMunicipalPolicy(withBudget, {
-      housing: housingPolicy, economy: economyPolicy, climate: climatePolicy,
-      agriculture: agriculturePolicy, mobility: mobilityPolicy
+    // These are still draft choices. Nothing is written to the active city
+    // policy or engine until the player presses the annual vote button.
+    localStorage.setItem(scenarioStorageKey(), JSON.stringify({
+      tax, roads, fire, police, education, culture, leisure,
+      housingPolicy, economyPolicy, climatePolicy, agriculturePolicy, mobilityPolicy
     }));
   }
 
   function apply() {
     if (!engine) return;
-    micropolisReactive.poke.setCityTax(tax);
-    engine.roadPercent = Math.max(0, Math.min(1, roads / 100));
-    engine.firePercent = Math.max(0, Math.min(1, fire / 100));
-    engine.policePercent = Math.max(0, Math.min(1, police / 100));
-    // Education, culture and leisure are stored as annual municipal policy
-    // allocations. Their service effects are connected as schools and the
-    // dedicated cultural/leisure facilities are introduced into the engine.
-    persist();
-    micropolisReactive.poke.setAutoBudget(false);
-    micropolisReactive.poke.applyBudget();
+    const scenarioId = micropolisReactive.cityFileName || micropolisReactive.cityName || 'default';
+    const scenario = loadScenarioData(scenarioId);
+    saveScenarioData(scheduleAnnualBudget(scenario, {
+      effectiveYear: micropolisReactive.cityYear + 1,
+      tax: Number(tax), roads: Number(roads), fire: Number(fire), police: Number(police),
+      education: Number(education), culture: Number(culture), leisure: Number(leisure),
+      municipalPolicy: {
+        housing: housingPolicy, economy: economyPolicy, climate: climatePolicy,
+        agriculture: agriculturePolicy, mobility: mobilityPolicy
+      }
+    }));
+    localStorage.removeItem(scenarioStorageKey());
+    micropolisReactive.voteAnnualBudget();
   }
 </script>
 
@@ -80,7 +81,7 @@
     <header>
       <div>
         <h2 id="budget-title">Conseil municipal · Vote du budget</h2>
-        <p>Décembre {micropolisReactive.cityYear} · Définir les moyens de l'année suivante</p>
+        <p>Décembre {micropolisReactive.cityYear} · Vote pour application en janvier {micropolisReactive.cityYear + 1}</p>
       </div>
     </header>
     <nav class="tabs">
@@ -111,7 +112,7 @@
         <label class="policy-setting"><span>Mobilité</span><select bind:value={mobilityPolicy} onchange={persist}><option value="public">Mobilités collectives</option><option value="balanced">Équilibre</option><option value="road">Réseau routier</option></select></label>
         <div class="budget-facts"><span>Effet routes : {engine?.roadEffect ?? '—'}</span><span>Police : {engine?.policeEffect ?? '—'}</span><span>Pompiers : {engine?.fireEffect ?? '—'}</span></div>
       </div>
-      <footer><button class="primary" onclick={apply}>Voter le budget et reprendre</button></footer>
+      <footer><button class="primary" onclick={apply}>Vote budget</button></footer>
     {:else}
       <div class="budget-content"><p>Les fenêtres statistiques et cartographiques s'ouvrent au-dessus du conseil. Ferme-les pour revenir au vote du budget.</p></div>
       <footer><button onclick={() => tab='budget'}>Retour au budget</button><button class="primary" onclick={apply}>Voter le budget et reprendre</button></footer>
