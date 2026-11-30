@@ -4,7 +4,7 @@ import type { MainModule } from '../types/micropolisengine.d.js';
 import type { Micropolis, Callback, JSCallback } from '../types/micropolisengine.d.js';
 import { loadMicropolisBrowserModule } from '$lib/wasm/browser';
 import { createMapMopViews } from '$lib/wasm/views';
-import { calculateReferenceStartingFunds, isReferenceCityFile } from '$lib/smcity/startingBudget';
+import { calculateReferenceStartingFunds, isReferenceCityFile, REFERENCE_CITY_STARTING_TAX } from '$lib/smcity/startingBudget';
 
 export let micropolisengine: MainModule | null = null;
 let sharedSimulator: MicropolisSimulator | null = null;
@@ -376,10 +376,9 @@ export class MicropolisSimulator {
         if (!this.micropolis || !this.micropolisengine || !isReferenceCityFile(fileName)) return;
         // All five reference cities start at the same medium difficulty.
         this.micropolis.setGameLevel(this.micropolisengine.GameLevel.LEVEL_MEDIUM);
-        this.micropolis.setFunds(calculateReferenceStartingFunds(
-            this.micropolis.totalPop,
-            this.micropolis.landValueAverage
-        ));
+        // Reference-city starts are fixed by the SmCity budget rules.
+        this.micropolis.setFunds(calculateReferenceStartingFunds());
+        this.micropolis.setCityTax(REFERENCE_CITY_STARTING_TAX);
     }
 
     loadDefaultCityOnce() {
