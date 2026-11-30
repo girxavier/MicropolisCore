@@ -115,7 +115,7 @@
       <footer><button class="primary" onclick={apply}>Vote budget</button></footer>
     {:else}
       <div class="budget-content"><p>Les fenêtres statistiques et cartographiques s'ouvrent au-dessus du conseil. Ferme-les pour revenir au vote du budget.</p></div>
-      <footer><button onclick={() => tab='budget'}>Retour au budget</button><button class="primary" onclick={apply}>Voter le budget et reprendre</button></footer>
+      <footer><button onclick={() => tab='budget'}>Retour au budget</button><button class="primary" onclick={apply}>Vote budget</button></footer>
     {/if}
   </div>
 {/if}
