@@ -35,8 +35,10 @@ export interface AgriculturalZone {
   y: number;
   level: number;
   monthsInStage: number;
-  specialization: AgriculturalSpecializationId;
-  productionMode: 'BIO' | 'CONV';
+  /** Null until the anonymous Zone A parcel develops into a known farm type. */
+  specialization: AgriculturalSpecializationId | null;
+  /** Production mode is drawn together with the specialization at first development. */
+  productionMode: 'BIO' | 'CONV' | null;
   /** Normalized soil fertility carried between months; legacy parcels default to 1. */
   soilFertility?: number;
   /** Months since the current crop and production mode were assigned. */
@@ -235,9 +237,25 @@ export function updateAgriculturalMarketOrientation(
 }
 
 /**
- * Creates a new game-mode parcel with a uniformly random crop and production mode.
- * The RNG parameter keeps the rule deterministic in tests; normal gameplay uses Math.random.
- * New parcels always start at D1. The editor supplies its explicitly selected values.
+ * A newly placed game-mode parcel is deliberately anonymous: it is displayed as
+ * Zone A / D0 until the food market allows its first development. No crop or
+ * production method is disclosed or simulated before that transition.
+ */
+export function createUndeterminedAgriculturalZone(x: number, y: number): AgriculturalZone {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 1 || y < 1) {
+    throw new RangeError('Invalid agricultural zone coordinates');
+  }
+  return {
+    id: `${x},${y}`, x, y, level: 0, monthsInStage: 0,
+    specialization: null, productionMode: null,
+    soilFertility: 1, activityAgeMonths: 0,
+    lastStageRegressionAgeYears: 0, soilRecoveryActive: false
+  };
+}
+
+/**
+ * Draw a crop and production mode independently and uniformly when Zone A first
+ * develops. The RNG parameter makes the rule deterministic in tests.
  */
 export function createRandomAgriculturalZone(
   x: number,
@@ -266,8 +284,11 @@ export function upsertAgriculturalZone(data: ScenarioData, zone: AgriculturalZon
   if (!Number.isInteger(zone.x) || !Number.isInteger(zone.y) || zone.x < 1 || zone.y < 1 ||
       !Number.isInteger(zone.level) || zone.level < 0 || zone.level > 5 ||
       !Number.isInteger(zone.monthsInStage) || zone.monthsInStage < 0 || zone.monthsInStage > 11 ||
-      !(zone.specialization === 'MAR' || zone.specialization === 'CER' || zone.specialization === 'ELE' || zone.specialization === 'VIT') ||
-      !(zone.productionMode === 'BIO' || zone.productionMode === 'CONV') ||
+      !((zone.specialization === null && zone.productionMode === null) ||
+        ((zone.specialization === 'MAR' || zone.specialization === 'CER' || zone.specialization === 'ELE' || zone.specialization === 'VIT') &&
+         (zone.productionMode === 'BIO' || zone.productionMode === 'CONV'))) ||
+      (zone.level === 0 && ((zone.specialization === null) !== (zone.productionMode === null))) ||
+      (zone.level > 0 && (zone.specialization === null || zone.productionMode === null)) ||
       (zone.soilFertility !== undefined && (!Number.isFinite(zone.soilFertility) || zone.soilFertility < 0 || zone.soilFertility > 1)) ||
       (zone.activityAgeMonths !== undefined && (!Number.isInteger(zone.activityAgeMonths) || zone.activityAgeMonths < 0)) ||
       (zone.lastStageRegressionAgeYears !== undefined && (!Number.isInteger(zone.lastStageRegressionAgeYears) || zone.lastStageRegressionAgeYears < 0))) {
@@ -325,7 +346,11 @@ export function changeAgriculturalAssignment(
  * The first stage regression occurs at 20/30 years respectively, then once
  * at each yearly anniversary. A locked parcel can decline but cannot grow.
  */
-export function advanceAgriculturalDevelopment(data: ScenarioData, agriculturalPressure = 1500): ScenarioData {
+export function advanceAgriculturalDevelopment(
+  data: ScenarioData,
+  agriculturalPressure = 1500,
+  random: () => number = Math.random
+): ScenarioData {
   if (!Number.isFinite(agriculturalPressure)) throw new RangeError('Agricultural pressure must be finite');
   const current = data.agriculturalZones ?? {};
   if (Object.keys(current).length === 0) return data;
@@ -366,8 +391,17 @@ export function advanceAgriculturalDevelopment(data: ScenarioData, agriculturalP
     const canGrow = !locked && zone.level < 5 && agriculturalPressure >= 100;
     const nextLevel = canGrow && elapsed >= 12 ? zone.level + 1 : zone.level;
     const nextMonthsInStage = locked ? zone.monthsInStage : nextLevel !== zone.level ? 0 : elapsed;
+    // The first successful growth of an anonymous Zone A reveals its crop and
+    // BIO/conventional mode. Later stage changes keep that established identity.
+    const firstAssignment = zone.level === 0 && nextLevel === 1
+      ? createRandomAgriculturalZone(zone.x, zone.y, random)
+      : null;
     agriculturalZones[key] = {
       ...zone,
+      ...(firstAssignment ? {
+        specialization: firstAssignment.specialization,
+        productionMode: firstAssignment.productionMode
+      } : {}),
       activityAgeMonths,
       level: nextLevel,
       monthsInStage: nextMonthsInStage,
