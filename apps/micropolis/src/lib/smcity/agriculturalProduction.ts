@@ -1,6 +1,8 @@
 import type { AgriculturalDevelopmentLevel, AgriculturalSpecializationId } from './scenarioData';
 import {
   AGRICULTURAL_CROP_PROFILES,
+  AGRICULTURAL_LIFECYCLE_RULES,
+  AGRICULTURAL_POLLUTION_POINTS,
   AGRICULTURAL_STAGE_SOIL_INTENSITY,
   AGRICULTURAL_STAGE_YIELD_MULTIPLIERS,
   type AgriculturalProductionMode
