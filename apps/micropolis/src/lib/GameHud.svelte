@@ -98,7 +98,9 @@
 		z-index: 20;
 		display: grid;
 		gap: .45rem;
-		width: min(22rem, calc(100vw - 1rem));
+		width: min(44rem, calc(100vw - 1rem));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
 		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 		font-size: .78rem;
 		line-height: 1.4;
@@ -147,5 +149,8 @@
 	.climate-readings span { display:flex; justify-content:space-between; gap:.35rem; color:#aebed0; font-size:.68rem; }
 	.climate-readings strong { color:#f1f5fa; text-align:right; font-variant-numeric:tabular-nums; }
 	.climate-readings span:last-child { grid-column:1 / -1; }
-	.hud-feedback { pointer-events:none; padding:.35rem .5rem; border:1px solid #9c7d39; border-radius:4px; background:#332a17e8; color:#ffd36d; font-size:.75rem; font-weight:600; }
+	.hud-feedback { grid-column:1 / -1; pointer-events:none; padding:.35rem .5rem; border:1px solid #9c7d39; border-radius:4px; background:#332a17e8; color:#ffd36d; font-size:.75rem; font-weight:600; }
+	@media (max-width: 760px) {
+		.game-hud { width: min(22rem, calc(100vw - 1rem)); grid-template-columns: minmax(0, 1fr); }
+	}
 </style>
