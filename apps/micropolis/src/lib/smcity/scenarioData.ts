@@ -154,7 +154,7 @@ export function scheduleAnnualBudget(data: ScenarioData, budget: PendingAnnualBu
 
 /** Record a civic facility placement; its atlas artwork can be added independently later. */
 export function upsertCivicFacility(data: ScenarioData, facility: CivicFacilityPlacement): ScenarioData {
-  if (!facility.id.trim() || !/^CIV\\.[A-Z_]+$/.test(facility.typeId) ||
+  if (!facility.id.trim() || !/^CIV\.[A-Z_]+$/.test(facility.typeId) ||
       !Number.isInteger(facility.x) || !Number.isInteger(facility.y) ||
       facility.x < 0 || facility.y < 0 || facility.x >= 120 || facility.y >= 100) {
     throw new RangeError('Invalid civic facility placement');
