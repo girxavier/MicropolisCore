@@ -68,6 +68,20 @@ describe('Monthly agricultural simulation', () => {
     expect(nextMonth.foodBalance.localSupplyTonnes).toBeCloseTo(harvest.closingFoodStockTonnes);
   });
 
+  it('does not simulate production for an anonymous Zone A parcel', () => {
+    let scenario = createEmptyScenarioData('orleans');
+    scenario = upsertAgriculturalZone(scenario, {
+      id: '20,30', x: 20, y: 30, level: 0, monthsInStage: 0,
+      specialization: null, productionMode: null
+    });
+    const result = simulateAgriculturalMonth({
+      scenario, population: 100, foodNeedPerResidentTonnesPerMonth: 0.01,
+      conditionsByParcelId: {}, externalDemandTonnesByType: {}
+    });
+    expect(result.parcelYields).toEqual({});
+    expect(result.productionTonnesByType).toEqual({ MAR: 0, ELE: 0, CER: 0, VIT: 0 });
+  });
+
   it('does not silently omit a parcel with missing weather inputs', () => {
     let scenario = createEmptyScenarioData('orleans');
     scenario = upsertAgriculturalZone(scenario, {
