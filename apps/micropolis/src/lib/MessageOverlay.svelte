@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
+	import { toolState } from '$lib/ToolState.svelte';
+	import { civicFacilityToolForType } from '$lib/gameTools';
 
 	let expanded = $state(false);
 	const publication = $derived(micropolisReactive.climatePublication);
@@ -13,6 +15,10 @@
 			<span class="publication-tag">DEMANDE DES HABITANTS</span>
 			<span class="civic-need-copy">{civicNeed.message}</span>
 			<span class="civic-need-cost">Construction : {civicNeed.constructionCost.toLocaleString('fr-FR')} $ · Entretien annuel : {civicNeed.annualMaintenanceCost.toLocaleString('fr-FR')} $</span>
+			<button class="civic-need-action" type="button" onclick={() => {
+				const tool = civicFacilityToolForType(civicNeed.typeId);
+				if (tool) toolState.setActiveTool(tool);
+			}}>Construire</button>
 		</div>
 	</div>
 {/if}
@@ -82,6 +88,8 @@
 	.civic-need { flex-wrap: wrap; justify-content: space-between; background: rgba(12, 42, 34, .97); border-top-color: #6bbd9a; }
 	.civic-need-copy { flex: 1 1 20rem; text-align: left; }
 	.civic-need-cost { flex: 0 0 auto; color: #b6d9c6; font-size: .68rem; }
+	.civic-need-action { flex: 0 0 auto; border: 1px solid #78b99a; border-radius: 4px; padding: .3rem .6rem; background: #245c47; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+	.civic-need-action:hover { background: #31785d; }
 	.budget-notice-stack { border-top: 1px solid rgba(255, 180, 90, .45); }
 	.budget-notice { flex-wrap: wrap; justify-content: space-between; background: rgba(62, 35, 10, .97); border-top-color: #e4a64d; }
 	.budget-notice-copy { flex: 1 1 20rem; text-align: left; }
