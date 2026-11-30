@@ -34,7 +34,7 @@ describe('monthly city attractiveness', () => {
     });
   });
 
-  it('rewards strong services, affordable housing and a moderate tax burden', () => {
+  it('rewards strong services and a moderate tax burden', () => {
     const result = calculateMonthlyCityPressureModifiers(favourable);
     expect(result.residential).toBeGreaterThan(0);
     expect(result.commercial).toBeGreaterThan(0);
@@ -61,6 +61,42 @@ describe('monthly city attractiveness', () => {
     expect(highTaxWellServed.residential).toBeGreaterThan(highTaxPoorServices.residential);
     expect(highTaxWellServed.residential).toBeGreaterThan(lowTaxPoorServices.residential);
     expect(highTaxPoorServices.residential).toBeLessThan(0);
+  });
+
+  it('makes each of the three residential pillars independently measurable', () => {
+    const baseline = calculateMonthlyCityPressureModifiers({
+      ...favourable,
+      urbanWellbeing: { climateIndex: 0, severeClimateEvents: [], pollutionQuality: 0.5, natureCoverage: 0.5 },
+      residential: { publicServicesQuality: 0.5, commercialServicesQuality: 0.5, taxRate: 5, employmentAvailability: 1 }
+    });
+    const betterServices = calculateMonthlyCityPressureModifiers({
+      ...favourable,
+      urbanWellbeing: { climateIndex: 0, severeClimateEvents: [], pollutionQuality: 0.5, natureCoverage: 0.5 },
+      residential: { publicServicesQuality: 1, commercialServicesQuality: 1, taxRate: 5, employmentAvailability: 1 }
+    });
+    const betterWellbeing = calculateMonthlyCityPressureModifiers({
+      ...favourable,
+      urbanWellbeing: { climateIndex: 0, severeClimateEvents: [], pollutionQuality: 1, natureCoverage: 1 },
+      residential: { publicServicesQuality: 0.5, commercialServicesQuality: 0.5, taxRate: 5, employmentAvailability: 1 }
+    });
+    const higherTaxes = calculateMonthlyCityPressureModifiers({
+      ...favourable,
+      urbanWellbeing: { climateIndex: 0, severeClimateEvents: [], pollutionQuality: 0.5, natureCoverage: 0.5 },
+      residential: { publicServicesQuality: 0.5, commercialServicesQuality: 0.5, taxRate: 15, employmentAvailability: 1 }
+    });
+    expect(betterServices.residential).toBeGreaterThan(baseline.residential);
+    expect(betterWellbeing.residential).toBeGreaterThan(baseline.residential);
+    expect(higherTaxes.residential).toBeLessThan(baseline.residential);
+  });
+
+  it('does not count the climate adaptation policy twice in residential wellbeing', () => {
+    const balanced = calculateMonthlyCityPressureModifiers(favourable);
+    const adapted = calculateMonthlyCityPressureModifiers({
+      ...favourable,
+      policy: { housing: 'balanced', economy: 'balanced', climate: 'adaptation', agriculture: 'balanced', mobility: 'balanced' }
+    });
+    expect(adapted.residential).toBeGreaterThan(balanced.residential);
+    expect(adapted.residential - balanced.residential).toBeLessThanOrEqual(4);
   });
 
   it('limits residential attraction when jobs are scarce', () => {
