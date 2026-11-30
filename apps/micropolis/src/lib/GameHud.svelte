@@ -5,10 +5,10 @@
 
 	const funds = $derived(micropolisReactive.totalFunds);
 	const monthNames = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
-	const dateLabel = $derived(
-		`${monthNames[micropolisReactive.cityMonth] ?? 'Mois'} ${micropolisReactive.cityYear} · ${cityLabel(micropolisReactive.cityFileName) || micropolisReactive.cityName || 'Micropolis'}`
-	);
-
+	const monthLabel = $derived(monthNames[micropolisReactive.cityMonth] ?? 'Mois');
+	const cityLabelValue = $derived(cityLabel(micropolisReactive.cityFileName) || micropolisReactive.cityName || 'Micropolis');
+	const population = $derived(micropolisReactive.populationEstimate);
+	const dateLabel = $derived(`${monthLabel} ${micropolisReactive.cityYear}`);
 	const simLabel = $derived(
 		editorModeState.active
 			? 'Temps figé'
@@ -16,82 +16,75 @@
 				? 'En pause'
 				: `Vitesse ${micropolisReactive.gameSpeedIndex + 1}`
 	);
-	const taxLabel = $derived(`Tax ${micropolisReactive.cityTax}%`);
+	const weatherLabel = $derived(micropolisReactive.climateWeather?.label ?? 'Météo indisponible');
 
-    function cityLabel(path: string): string {
-        const slug = path.split('/').pop()?.replace(/\.cty$/, '') ?? path;
-        const labels: Record<string, string> = {
-            marseille: 'Marseille',
-            gap: 'Gap',
-            orleans: 'Orléans',
-            brest: 'Brest',
-            toulouse: 'Toulouse'
-        };
-        return labels[slug] ?? slug;
-    }
+	function cityLabel(path: string): string {
+		const slug = path.split('/').pop()?.replace(/\.cty$/, '') ?? path;
+		const labels: Record<string, string> = {
+			marseille: 'Marseille', gap: 'Gap', orleans: 'Orléans',
+			brest: 'Brest', toulouse: 'Toulouse'
+		};
+		return labels[slug] ?? slug;
+	}
 
-    function selectCity(event: Event) {
-        const select = event.currentTarget as HTMLSelectElement;
-        micropolisReactive.loadCity(select.value);
-    }
-
+	function selectCity(event: Event) {
+		const select = event.currentTarget as HTMLSelectElement;
+		micropolisReactive.loadCity(select.value);
+	}
 </script>
 
 <div class="game-hud" aria-live="polite">
-    <div class="hud-row hud-city">
-        <select class="hud-city-select" value={micropolisReactive.cityFileName}
-                onchange={selectCity} aria-label="Ville">
-            <option value="" disabled>Scénario en cours</option>
-            {#each micropolisReactive.cityFileNames as city}
-                <option value={city}>{cityLabel(city)}</option>
-            {/each}
-        </select>
-    </div>
-	<div class="hud-row hud-row-primary">
-{#if editorModeState.active}
-		<span class="hud-funds">ÉDITION LIBRE</span>
-{:else}
-		<span class="hud-funds">${funds.toLocaleString()}</span>
-{/if}
-		<span class="hud-date" title={dateLabel}>{dateLabel}</span>
-	</div>
-    <div class="hud-row hud-climate" aria-label="Températures et météo de la ville">
-        <span class="climate-reading">
-            <span class="climate-label">MIN</span>
-            <strong>{micropolisReactive.climateReady ? `${micropolisReactive.temperatureMin.toFixed(1)} °C` : '—'}</strong>
-        </span>
-        <span class="climate-reading climate-max">
-            <span class="climate-label">MAX</span>
-            <strong>{micropolisReactive.climateReady ? `${micropolisReactive.temperatureMax.toFixed(1)} °C` : '—'}</strong>
-        </span>
-    </div>
-    {#if micropolisReactive.climateWeather}
-        <div class="hud-weather" aria-label="Météo de la semaine"><strong>{micropolisReactive.climateWeather.label}</strong></div>
-    {/if}
-    {#if micropolisReactive.latestAgriculturalMonth}
-        <div class="hud-agriculture" aria-label="Bilan agricole du mois">
-            <span>RÉCOLTE LOCALE</span><strong>{micropolisReactive.latestAgriculturalMonth.foodBalance.localProductionTonnes.toFixed(1)} t</strong>
-            <span>IMPORTATIONS</span><strong>{micropolisReactive.latestAgriculturalMonth.foodBalance.importsRequiredTonnes.toFixed(1)} t</strong>
-            <span>STOCK FIN DE MOIS</span><strong>{micropolisReactive.latestAgriculturalMonth.closingFoodStockTonnes.toFixed(1)} t</strong>
-            <span>MARAÎCHAGE / ÉLEVAGE</span><strong>{micropolisReactive.latestAgriculturalMonth.productionTonnesByType.MAR.toFixed(1)} / {micropolisReactive.latestAgriculturalMonth.productionTonnesByType.ELE.toFixed(1)} t</strong>
-            <span>CÉRÉALES / VIGNE</span><strong>{micropolisReactive.latestAgriculturalMonth.productionTonnesByType.CER.toFixed(1)} / {micropolisReactive.latestAgriculturalMonth.productionTonnesByType.VIT.toFixed(1)} t</strong>
-            <span>DERNIÈRE RÉCOLTE</span><strong>{micropolisReactive.latestAgriculturalMonth.harvestDate ?? '—'}</strong>
-        </div>
-    {/if}
-    <div class="hud-row hud-city-climate-index" aria-label="Indice climat de la carte">
-        <span>INDICE CLIMAT</span>
-        <strong>{micropolisReactive.cityClimateIndex === null ? '—' : `${micropolisReactive.cityClimateIndex >= 0 ? '+' : ''}${micropolisReactive.cityClimateIndex.toFixed(1)}`}</strong>
-    </div>
-	<div class="hud-row hud-meta">
-		<span class="hud-rci">
-			<span class="rci-item"><span class="rci-letter">R</span> {micropolisReactive.demandR}</span>
-			<span class="rci-item"><span class="rci-letter">C</span> {micropolisReactive.demandC}</span>
-			<span class="rci-item"><span class="rci-letter">I</span> {micropolisReactive.demandI}</span>
-			<span class="rci-item agricultural-demand" title="Pression agricole calculée à partir des besoins alimentaires, des récoltes locales et des stocks. Les importations ne réduisent pas le déficit local."><span class="rci-letter">A</span> {micropolisReactive.demandA}</span>
-		</span>
-		<span class="hud-tax">{taxLabel}</span>
-		<span class="hud-speed" class:paused={micropolisReactive.simPaused}>{simLabel}</span>
-	</div>
+	<section class="hud-panel city-panel">
+		<details open>
+			<summary>
+				<span>VILLE · {cityLabelValue}</span>
+				<strong>{Math.round(population).toLocaleString('fr-FR')} hab.</strong>
+			</summary>
+			<div class="panel-content">
+				<label class="city-select-label">Scénario
+					<select class="hud-city-select" value={micropolisReactive.cityFileName} onchange={selectCity} aria-label="Scénario de ville">
+						<option value="" disabled>Scénario en cours</option>
+						{#each micropolisReactive.cityFileNames as city}
+							<option value={city}>{cityLabel(city)}</option>
+						{/each}
+					</select>
+				</label>
+				<div class="city-population">
+					<span>POPULATION</span><strong>{Math.round(population).toLocaleString('fr-FR')} habitants</strong>
+				</div>
+				<div class="pressure-row" aria-label="Indices de pression">
+					<span><b class="r">R</b> {micropolisReactive.demandR}</span>
+					<span><b class="c">C</b> {micropolisReactive.demandC}</span>
+					<span><b class="i">I</b> {micropolisReactive.demandI}</span>
+					<span><b class="a">A</b> {micropolisReactive.demandA}</span>
+				</div>
+				<div class="city-finance">
+					<span>TRÉSORERIE <strong>{editorModeState.active ? 'ÉDITION LIBRE' : `$${funds.toLocaleString('fr-FR')}`}</strong></span>
+					<span>TAXES <strong>{micropolisReactive.cityTax}%</strong></span>
+					<span>SIMULATION <strong>{simLabel}</strong></span>
+				</div>
+			</div>
+		</details>
+	</section>
+
+	<section class="hud-panel climate-panel">
+		<details open>
+			<summary>
+				<span>CLIMAT · {dateLabel}</span>
+				<strong>{micropolisReactive.climateReady ? `${micropolisReactive.temperatureMin.toFixed(1)} / ${micropolisReactive.temperatureMax.toFixed(1)} °C` : '— °C'}</strong>
+			</summary>
+			<div class="panel-content">
+				<div class="climate-readings">
+					<span>DATE <strong>{dateLabel}</strong></span>
+					<span>T° MIN <strong>{micropolisReactive.climateReady ? `${micropolisReactive.temperatureMin.toFixed(1)} °C` : '—'}</strong></span>
+					<span>T° MAX <strong>{micropolisReactive.climateReady ? `${micropolisReactive.temperatureMax.toFixed(1)} °C` : '—'}</strong></span>
+					<span>INDICE CLIMATIQUE <strong>{micropolisReactive.cityClimateIndex === null ? '—' : `${micropolisReactive.cityClimateIndex >= 0 ? '+' : ''}${micropolisReactive.cityClimateIndex.toFixed(1)}`}</strong></span>
+					<span>MÉTÉO <strong>{weatherLabel}</strong></span>
+				</div>
+			</div>
+		</details>
+	</section>
+
 	{#if toolState.lastToolFeedback}
 		<div class="hud-feedback">{toolState.lastToolFeedback}</div>
 	{/if}
@@ -100,171 +93,59 @@
 <style>
 	.game-hud {
 		position: absolute;
-		top: 0.5rem;
-		left: 0.5rem;
+		top: .5rem;
+		left: .5rem;
 		z-index: 20;
-		pointer-events: none;
-		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-		font-size: 0.85rem;
-		line-height: 1.35;
-		color: #f4f4f0;
-		background: rgba(8, 12, 20, 0.82);
-		border: 1px solid rgba(255, 255, 255, 0.15);
-		border-radius: 6px;
-		padding: 0.45rem 0.65rem;
-		width: 20.5rem;
-		box-sizing: border-box;
-		backdrop-filter: blur(4px);
-	}
-
-	.hud-row {
 		display: grid;
-		gap: 0.5rem;
+		gap: .45rem;
+		width: min(22rem, calc(100vw - 1rem));
+		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+		font-size: .78rem;
+		line-height: 1.4;
+		color: #f4f4f0;
+		pointer-events: none;
 	}
-
-.hud-city {
-        margin-bottom: 0.3rem;
-    }
-
-    .hud-city-select {
-        width: 100%;
-        border: 1px solid rgba(255, 255, 255, 0.18);
-        border-radius: 3px;
-        padding: 0.18rem 0.3rem;
-        background: rgba(31, 48, 70, 0.95);
-        color: #f4f4f0;
-        font: inherit;
-        font-size: 0.75rem;
-        pointer-events: auto;
-    }
-
-	.hud-row-primary {
-		grid-template-columns: 7.25rem 1fr;
-		align-items: baseline;
+	.hud-panel {
+		background: rgba(8, 12, 20, .88);
+		border: 1px solid rgba(255,255,255,.18);
+		border-radius: 6px;
+		backdrop-filter: blur(4px);
+		pointer-events: auto;
+		box-shadow: 0 3px 14px #0005;
 	}
-
-.hud-climate {
-        margin-top: 0.35rem;
-        grid-template-columns: 1fr 1fr;
-        gap: 0.4rem;
-        font-size: 0.82rem;
-    }
-
-    .hud-weather {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 0.2rem 0.5rem;
-        margin-top: 0.22rem;
-        padding: 0.2rem 0.35rem;
-        border-radius: 3px;
-        background: rgba(105, 165, 220, 0.14);
-        color: #dcecff;
-        font-size: 0.68rem;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .hud-weather strong {
-        color: #b8dcff;
-        font-size: 0.75rem;
-    }
-
-    .climate-reading {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        padding: 0.18rem 0.35rem;
-        border-radius: 3px;
-        background: rgba(255, 255, 255, 0.08);
-        font-variant-numeric: tabular-nums;
-    }
-
-    .climate-label {
-        color: #a9c8ef;
-        font-size: 0.68rem;
-        font-weight: 700;
-    }
-
-    .climate-max .climate-label {
-        color: #f4b77b;
-    }
-
-    .hud-city-climate-index {
-        margin-top: 0.2rem;
-        grid-template-columns: 1fr auto;
-        align-items: baseline;
-        padding: 0.18rem 0.35rem;
-        border-radius: 3px;
-        background: rgba(120, 190, 145, 0.12);
-        color: #c9f3d5;
-        font-size: 0.76rem;
-        font-variant-numeric: tabular-nums;
-    }
-
-	.hud-agriculture { display:grid; grid-template-columns:1fr auto; gap:0.12rem 0.6rem; margin-top:0.25rem; padding:0.25rem 0.35rem; background:rgba(130,180,105,.12); color:#d5e8c5; font-size:.68rem; font-variant-numeric:tabular-nums; }
-	.hud-meta {
-		margin-top: 0.25rem;
-		grid-template-columns: 1fr 4.25rem 4.5rem;
-		align-items: baseline;
-		font-size: 0.75rem;
-		color: #dce4f8;
-	}
-
-	.hud-rci {
+	details > summary {
+		cursor: pointer;
+		list-style: none;
 		display: flex;
-		flex-wrap: wrap;
-		gap: 0.65rem;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.rci-item {
-		display: inline-flex;
-		align-items: baseline;
-		gap: 0.35rem;
-	}
-
-	.agricultural-demand .rci-letter { color: #a6d88c; }
-
-	.rci-letter {
+		justify-content: space-between;
+		align-items: center;
+		gap: .6rem;
+		padding: .42rem .6rem;
+		font-size: .72rem;
 		font-weight: 700;
-		min-width: 0.65rem;
+		letter-spacing: .025em;
 	}
-
-	.hud-funds,
-	.hud-date,
-	.hud-tax,
-	.hud-speed {
-		font-variant-numeric: tabular-nums;
+	details > summary::-webkit-details-marker { display: none; }
+	details > summary::after { content: '▾'; color: #a9bfd5; margin-left: auto; }
+	details:not([open]) > summary::after { content: '▸'; }
+	details > summary strong { color: #e7f1ff; text-align: right; font-variant-numeric: tabular-nums; }
+	.panel-content { border-top: 1px solid rgba(255,255,255,.12); padding: .5rem .6rem .58rem; }
+	.city-select-label { display: grid; grid-template-columns: 4.5rem 1fr; align-items: center; gap: .5rem; color: #aebed0; font-size: .7rem; }
+	.hud-city-select {
+		width: 100%; min-width: 0; border: 1px solid #53677e; border-radius: 3px;
+		padding: .22rem .35rem; background: #1f3046; color: #f4f4f0; font: inherit; pointer-events: auto;
 	}
-
-	.hud-date {
-		text-align: right;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.hud-tax,
-	.hud-speed {
-		text-align: right;
-	}
-
-	.hud-feedback {
-		margin-top: 0.35rem;
-		padding-top: 0.3rem;
-		border-top: 1px solid rgba(255, 255, 255, 0.2);
-		font-size: 0.78rem;
-		font-weight: 600;
-		color: #ffc840;
-	}
-
-	.hud-funds {
-		font-weight: 700;
-		color: #9cf59c;
-	}
-
-	.paused {
-		color: #ffb347;
-	}
+	.city-population { display:flex; justify-content:space-between; margin-top:.48rem; padding:.32rem .4rem; background:#ffffff0d; color:#b8c8d8; font-size:.68rem; }
+	.city-population strong { color:#fff; font-size:.8rem; font-variant-numeric:tabular-nums; }
+	.pressure-row { display:flex; justify-content:space-between; gap:.45rem; margin-top:.45rem; padding:.25rem .4rem; background:#ffffff09; font-variant-numeric:tabular-nums; }
+	.pressure-row b { margin-right:.15rem; }
+	.r { color:#7ecb87; } .c { color:#78b8f1; } .i { color:#efb16c; } .a { color:#b6d982; }
+	.city-finance { display:grid; grid-template-columns:1fr 1fr; gap:.25rem .65rem; margin-top:.45rem; color:#aebed0; font-size:.67rem; }
+	.city-finance span { display:flex; justify-content:space-between; gap:.3rem; }
+	.city-finance strong { color:#f1f5fa; text-align:right; font-variant-numeric:tabular-nums; }
+	.climate-readings { display:grid; grid-template-columns:1fr 1fr; gap:.3rem .6rem; }
+	.climate-readings span { display:flex; justify-content:space-between; gap:.35rem; color:#aebed0; font-size:.68rem; }
+	.climate-readings strong { color:#f1f5fa; text-align:right; font-variant-numeric:tabular-nums; }
+	.climate-readings span:last-child { grid-column:1 / -1; }
+	.hud-feedback { pointer-events:none; padding:.35rem .5rem; border:1px solid #9c7d39; border-radius:4px; background:#332a17e8; color:#ffd36d; font-size:.75rem; font-weight:600; }
 </style>
