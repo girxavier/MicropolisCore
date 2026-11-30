@@ -8,7 +8,7 @@ import {
 
 const favourable: CityAttractivenessInputs = {
   climate: { minimumTemperatureC: 14, maximumTemperatureC: 24, rainfallMm: 65, sunshineHours: 190 },
-  residential: { publicServicesQuality: 0.9, housingAffordability: 0.8, taxAffordability: 0.8 },
+  residential: { publicServicesQuality: 0.9, commercialServicesQuality: 0.9, housingAffordability: 0.8, taxRate: 5 },
   commercial: { populationDemand: 0.8, accessibility: 0.9, localSupply: 0.8, importSupply: 0.8 },
   industrial: { laborAvailability: 0.8, marketAccess: 0.9, localDemand: 0.8 },
   agricultural: { affordableLandAvailability: 0.8, foodNeedPressure: 0.9, soilAndWaterQuality: 0.8 }
@@ -18,7 +18,7 @@ describe('monthly city attractiveness', () => {
   it('is deterministic for identical monthly market and climate inputs', () => {
     const neutral: CityAttractivenessInputs = {
       climate: { minimumTemperatureC: 14, maximumTemperatureC: 24, rainfallMm: 65, sunshineHours: 190 },
-      residential: { publicServicesQuality: 0.5, housingAffordability: 0.5, taxAffordability: 0.5 },
+      residential: { publicServicesQuality: 0.5, commercialServicesQuality: 0.5, housingAffordability: 0.5, taxRate: 5 },
       commercial: { populationDemand: 0.5, accessibility: 0.5, localSupply: 0.5, importSupply: 0.5 },
       industrial: { laborAvailability: 0.5, marketAccess: 0.5, localDemand: 0.5 },
       agricultural: { affordableLandAvailability: 0.5, foodNeedPressure: 0.5, soilAndWaterQuality: 0.5 }
@@ -38,6 +38,39 @@ describe('monthly city attractiveness', () => {
     expect(result.commercial).toBeGreaterThan(0);
     expect(result.industrial).toBeGreaterThan(0);
     expect(result.agricultural).toBeGreaterThan(0);
+  });
+
+  it('lets excellent services compensate for a high tax rate', () => {
+    const highTaxWellServed = calculateMonthlyCityPressureModifiers({
+      ...favourable,
+      residential: { ...favourable.residential, taxRate: 15, publicServicesQuality: 0.95, commercialServicesQuality: 0.95 }
+    });
+    const highTaxPoorServices = calculateMonthlyCityPressureModifiers({
+      ...favourable,
+      residential: { ...favourable.residential, taxRate: 15, publicServicesQuality: 0.15, commercialServicesQuality: 0.15 }
+    });
+    const lowTaxPoorServices = calculateMonthlyCityPressureModifiers({
+      ...favourable,
+      residential: { ...favourable.residential, taxRate: 5, publicServicesQuality: 0.15, commercialServicesQuality: 0.15 }
+    });
+
+    expect(highTaxWellServed.residential).toBeGreaterThan(highTaxPoorServices.residential);
+    expect(highTaxWellServed.residential).toBeGreaterThan(lowTaxPoorServices.residential);
+    expect(highTaxPoorServices.residential).toBeLessThan(0);
+  });
+
+  it('uses a progressive tax burden rather than a linear tax penalty', () => {
+    const atFive = calculateMonthlyCityPressureModifiers({
+      ...favourable, residential: { ...favourable.residential, taxRate: 5 }
+    });
+    const atTen = calculateMonthlyCityPressureModifiers({
+      ...favourable, residential: { ...favourable.residential, taxRate: 10 }
+    });
+    const atFifteen = calculateMonthlyCityPressureModifiers({
+      ...favourable, residential: { ...favourable.residential, taxRate: 15 }
+    });
+    expect(atFive.residential).toBeGreaterThan(atTen.residential);
+    expect(atTen.residential).toBeGreaterThan(atFifteen.residential);
   });
 
   it('reduces agricultural attractiveness during heat and drought', () => {
