@@ -10,6 +10,8 @@ import {
 export interface ParcelAgronomicConditions {
   /** Calendar month: January = 0, December = 11. */
   month: number;
+  /** Calendar year, used to persist the harvest date. */
+  year?: number;
   rainfallMm: number;
   sunshineHours: number;
   minimumTemperatureC: number;
@@ -40,6 +42,9 @@ export interface MonthlyAgriculturalSimulation {
   openingFoodStockTonnes: number;
   closingFoodStockTonnes: number;
   agriculturalDemand: AgriculturalDemandResult;
+  productionTonnesByType: Record<'MAR' | 'ELE' | 'CER' | 'VIT', number>;
+  harvestDate: string | null;
+  harvestDateByParcelId: Record<string, string>;
 }
 
 /**
@@ -54,6 +59,8 @@ export function simulateAgriculturalMonth(
   const parcelYields: Record<string, AgriculturalYieldResult> = {};
   const soilFertilityByParcel: Record<string, number> = {};
   let totalAgriculturalPollutionPoints = 0;
+  const productionTonnesByType: Record<'MAR' | 'ELE' | 'CER' | 'VIT', number> = { MAR: 0, ELE: 0, CER: 0, VIT: 0 };
+  const harvestDateByParcelId: Record<string, string> = {};
 
   for (const [parcelId, parcel] of Object.entries(input.scenario.agriculturalZones ?? {})) {
     const conditions = input.conditionsByParcelId[parcelId];
@@ -84,6 +91,11 @@ export function simulateAgriculturalMonth(
       yieldResult.monthlySoilBalance
     );
     totalAgriculturalPollutionPoints += yieldResult.pollutionPoints;
+    const crop = parcel.specialization as 'MAR' | 'ELE' | 'CER' | 'VIT';
+    productionTonnesByType[crop] += yieldResult.productionTonnes;
+    if (yieldResult.productionTonnes > 0 && conditions.year !== undefined) {
+      harvestDateByParcelId[parcelId] = `${conditions.year}-${String(conditions.month + 1).padStart(2, '0')}`;
+    }
     farms.push({
       id: parcelId,
       farmType: parcel.specialization,
@@ -129,7 +141,10 @@ export function simulateAgriculturalMonth(
 
   return {
     foodBalance, parcelYields, soilFertilityByParcel, totalAgriculturalPollutionPoints,
-    openingFoodStockTonnes, closingFoodStockTonnes, agriculturalDemand
+    openingFoodStockTonnes, closingFoodStockTonnes, agriculturalDemand,
+    productionTonnesByType,
+    harvestDate: Object.values(harvestDateByParcelId).sort().at(-1) ?? null,
+    harvestDateByParcelId
   };
 }
 
@@ -148,7 +163,10 @@ export function persistAgriculturalMonthResult(
     agriculturalZones[parcelId] = {
       ...parcel,
       soilFertility: fertility,
-      soilRecoveryActive: Boolean(parcel.soilRecoveryActive && fertility < 1)
+      soilRecoveryActive: Boolean(parcel.soilRecoveryActive && fertility < 1),
+      lastMonthlyProductionTonnes: result.parcelYields[parcelId]?.productionTonnes ?? 0,
+      cumulativeProductionTonnes: (parcel.cumulativeProductionTonnes ?? 0) + (result.parcelYields[parcelId]?.productionTonnes ?? 0),
+      lastProductionDate: result.harvestDateByParcelId[parcelId] ?? parcel.lastProductionDate
     };
   }
   return {
