@@ -204,7 +204,9 @@ void Micropolis::simulate()
                 take120Census();
             }
 
-            if (cityTime % TAX_FREQUENCY == 0)  {
+            // Hold the annual council at the end of December, before the
+            // city clock rolls into January and the voted budget takes effect.
+            if ((cityTime + 1) % TAX_FREQUENCY == 0)  {
                 collectTax();
                 cityEvaluation();
             }
