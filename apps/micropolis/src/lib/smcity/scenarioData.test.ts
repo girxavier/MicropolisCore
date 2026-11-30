@@ -24,11 +24,14 @@ import {
 } from './scenarioData';
 
 describe('SmCity scenario data', () => {
-  it('randomly assigns one crop and one production mode to new game parcels', () => {
+  it('draws crop and production mode independently and uniformly', () => {
     const first = createRandomAgriculturalZone(20, 30, () => 0);
     expect(first).toMatchObject({ level: 1, specialization: 'MAR', productionMode: 'BIO' });
     const last = createRandomAgriculturalZone(21, 30, () => 0.999999);
     expect(last).toMatchObject({ level: 1, specialization: 'VIT', productionMode: 'CONV' });
+    const independentRolls = [0.26, 0.1];
+    const mixed = createRandomAgriculturalZone(22, 30, () => independentRolls.shift() ?? 0);
+    expect(mixed).toMatchObject({ specialization: 'ELE', productionMode: 'BIO' });
     expect(() => createRandomAgriculturalZone(20, 30, () => 1)).toThrow(RangeError);
   });
 
