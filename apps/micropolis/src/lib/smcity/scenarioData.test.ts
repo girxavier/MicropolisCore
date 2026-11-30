@@ -21,7 +21,9 @@ import {
   updateMunicipalBudgetPolicy,
   updateMunicipalPolicy,
   scheduleAnnualBudget,
-  isBudgetPreparationMonth
+  isBudgetPreparationMonth,
+  upsertCivicFacility,
+  removeCivicFacility
 } from './scenarioData';
 
 describe('SmCity scenario data', () => {
@@ -123,6 +125,20 @@ describe('SmCity scenario data', () => {
       effectiveYear: 2027, tax: 25, roads: 80, fire: 75, police: 90,
       education: 40, culture: 30, leisure: 25,
       municipalPolicy: initial.municipalPolicy!
+    })).toThrow(RangeError);
+  });
+
+  it('persists civic facility placements independently from tile artwork', () => {
+    const initial = createEmptyScenarioData('orleans');
+    const withSchool = upsertCivicFacility(initial, {
+      id: 'temporary', typeId: 'CIV.SCHOOL', x: 20, y: 30
+    });
+    expect(withSchool.civicFacilities?.['20,30']).toEqual({
+      id: '20,30', typeId: 'CIV.SCHOOL', x: 20, y: 30
+    });
+    expect(removeCivicFacility(withSchool, 20, 30).civicFacilities?.['20,30']).toBeUndefined();
+    expect(() => upsertCivicFacility(initial, {
+      id: 'bad', typeId: 'CIV.SCHOOL', x: 120, y: 30
     })).toThrow(RangeError);
   });
 
