@@ -3,8 +3,18 @@
 
 	let expanded = $state(false);
 	const publication = $derived(micropolisReactive.climatePublication);
+	const budgetNoticeYear = $derived(micropolisReactive.annualBudgetNoticeYear);
 </script>
 
+{#if budgetNoticeYear !== null}
+	<div class="publication-stack budget-notice-stack">
+		<div class="message-bar important budget-notice" role="status" aria-live="polite">
+			<span class="publication-tag">CONSEIL MUNICIPAL</span>
+			<span class="budget-notice-copy">Le budget de {budgetNoticeYear + 1} se prépare. Les dépenses actuelles restent inchangées jusqu'au 31 décembre.</span>
+			<button class="budget-notice-action" type="button" onclick={() => micropolisReactive.openAnnualBudget()}>Préparer le budget {budgetNoticeYear + 1} →</button>
+		</div>
+	</div>
+{/if}
 {#if publication}
 	<div class="publication-stack">
 		<div
@@ -58,6 +68,11 @@
 		border-top-color: rgba(255, 120, 80, 0.75);
 		background: rgba(48, 16, 12, 0.96);
 	}
+	.budget-notice-stack { border-top: 1px solid rgba(255, 180, 90, .45); }
+	.budget-notice { flex-wrap: wrap; justify-content: space-between; background: rgba(62, 35, 10, .97); border-top-color: #e4a64d; }
+	.budget-notice-copy { flex: 1 1 20rem; text-align: left; }
+	.budget-notice-action { flex: 0 0 auto; border: 1px solid #e4b66e; border-radius: 4px; padding: .35rem .65rem; background: #9a5b1d; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+	.budget-notice-action:hover { background: #b8742c; }
 	.publication-tag {
 		flex: 0 0 auto;
 		max-width: 13rem;
