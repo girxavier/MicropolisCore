@@ -172,6 +172,27 @@ describe('SmCity scenario data', () => {
     expect(data.agriculturalZones['20,30'].lastStageRegressionAgeYears).toBe(21);
   });
 
+  it('keeps a known crop when a farm regrows from D0 after soil exhaustion', () => {
+    let data = createEmptyScenarioData('orleans');
+    data = upsertAgriculturalZone(data, {
+      id: '20,30', x: 20, y: 30, level: 1, monthsInStage: 0,
+      specialization: 'CER', productionMode: 'CONV', activityAgeMonths: 239
+    });
+    data = advanceAgriculturalDevelopment(data, 0);
+    expect(data.agriculturalZones['20,30']).toMatchObject({
+      level: 0, specialization: 'CER', productionMode: 'CONV',
+      lastStageRegressionAgeYears: 20
+    });
+    for (let month = 0; month < 11; month += 1) data = advanceAgriculturalDevelopment(data, 0);
+    data = advanceAgriculturalDevelopment(data, 250);
+    expect(data.agriculturalZones['20,30']).toMatchObject({
+      level: 1, specialization: 'CER', productionMode: 'CONV',
+      lastStageRegressionAgeYears: 21
+    });
+    data = advanceAgriculturalDevelopment(data, 250);
+    expect(data.agriculturalZones['20,30'].level).toBe(1);
+  });
+
   it('regresses BIO farms from 30 years, then annually', () => {
     let data = createEmptyScenarioData('orleans');
     data = upsertAgriculturalZone(data, {
