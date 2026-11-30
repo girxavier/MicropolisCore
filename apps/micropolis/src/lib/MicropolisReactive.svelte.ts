@@ -537,6 +537,9 @@ class MicropolisReactiveCallback {
 		// Each operating facility consumes a recurring share of the municipal budget.
 		// Annual maintenance is spread evenly over the twelve simulated months.
 		if (engine) {
+			// Keep the headline population synchronized with the engine census
+			// on every simulated month, not only when the city view is reattached.
+			cityPop = engine.cityPop;
 			const monthlyCivicMaintenance = Object.values(scenario.civicFacilities ?? {}).reduce(
 				(total, facility) => total + (getCivicFacilitySpec(facility.typeId)?.annualMaintenanceCost ?? 0) / 12,
 				0
@@ -670,6 +673,11 @@ class MicropolisReactiveCallback {
 			const commercialDensity = bounded((engine.comPop * 8) / Math.max(1, population * 0.12));
 			const foodSupplyCoverage = bounded((localProduction + importedFood) / Math.max(1, foodNeedTonnes));
 			const commercialServicesQuality = bounded(commercialDensity * 0.55 + foodSupplyCoverage * 0.45);
+			// Work is a prerequisite, not a fourth attractiveness pillar: private
+			// jobs come from commercial and industrial activity; civic facility
+			// coverage is a conservative proxy for public-service employment.
+			const privateEmploymentCoverage = bounded((engine.comPop + engine.indPop) * 8 / Math.max(1, population * 0.45));
+			const employmentAvailability = bounded(privateEmploymentCoverage * 0.85 + civicWellbeing * 0.15);
 			// The third residential signal measures the lived urban environment:
 			// long-term city climate, confirmed severe weather events, pollution
 			// and the actual share of green land visible on the map.
@@ -700,7 +708,8 @@ class MicropolisReactiveCallback {
 					publicServicesQuality,
 					commercialServicesQuality,
 					housingAffordability: 1 - landValue,
-					taxRate: engine.cityTax
+					taxRate: engine.cityTax,
+					employmentAvailability
 				},
 				commercial: {
 					populationDemand: bounded(population / 50000),
