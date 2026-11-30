@@ -3,7 +3,7 @@
   import { getCivicFacilitySpec } from '$lib/smcity/civicFacilities';
   import { isBudgetPreparationMonth, loadScenarioData, normalizeScenarioId, saveScenarioData, scheduleAnnualBudget } from '$lib/smcity/scenarioData';
 
-  let tax = $state(7);
+  let tax = $state(5);
   let roads = $state(100);
   let fire = $state(100);
   let police = $state(100);
@@ -66,7 +66,7 @@
       try { saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') as Record<string, number | string>; }
       catch { saved = {}; }
     }
-    tax = typeof saved.tax === 'number' ? saved.tax : pending?.tax ?? engine?.cityTax ?? 7;
+    tax = typeof saved.tax === 'number' ? saved.tax : pending?.tax ?? engine?.cityTax ?? 5;
     roads = typeof saved.roads === 'number' ? saved.roads : pending?.roads ?? Math.round((engine?.roadPercent ?? 1) * 100);
     fire = typeof saved.fire === 'number' ? saved.fire : pending?.fire ?? Math.round((engine?.firePercent ?? 1) * 100);
     police = typeof saved.police === 'number' ? saved.police : pending?.police ?? Math.round((engine?.policePercent ?? 1) * 100);
