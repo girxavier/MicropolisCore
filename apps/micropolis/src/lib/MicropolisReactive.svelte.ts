@@ -462,8 +462,9 @@ class MicropolisReactiveCallback {
 		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
 		const engine = attachedSimulator?.micropolis;
 		let scenario = loadScenarioData(scenarioId);
+		const scenarioBeforeAdvance = scenario;
 		const advanced = advanceAgriculturalDevelopment(scenario);
-		if (advanced !== scenario) scenario = advanced;
+		if (advanced !== scenarioBeforeAdvance) scenario = advanced;
 
 		// Run the agricultural economy exactly once per real Micropolis month.
 		// The engine's own forecast supplies rainfall/sunshine/temperatures; no synthetic weather is substituted.
@@ -471,7 +472,7 @@ class MicropolisReactiveCallback {
 		const forecast = engine && typeof engine.getClimateForecast === 'function'
 			? engine.getClimateForecast(1)[0]
 			: undefined;
-		if (engine && forecast && Object.keys(scenario.agriculturalZones ?? {}).length > 0) {
+		if (engine && forecast) {
 			const orientations = { ...(scenario.agriculturalMarketOrientations ?? {}) };
 			for (const crop of ['MAR', 'ELE', 'CER', 'VIT']) {
 				orientations[crop] ??= {};
@@ -480,7 +481,7 @@ class MicropolisReactiveCallback {
 			scenario = { ...scenario, agriculturalMarketOrientations: orientations };
 			const population = Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20);
 			const conditionsByParcelId = Object.fromEntries(Object.entries(scenario.agriculturalZones).map(([id]) => [id, {
-				month: Math.max(0, Math.min(11, forecast.month)), rainfallMm: forecast.precipitationMm,
+				month: Math.max(0, Math.min(11, month)), rainfallMm: forecast.precipitationMm,
 				sunshineHours: forecast.sunshineHours, minimumTemperatureC: forecast.tmin,
 				maximumTemperatureC: forecast.tmax
 			}]));
@@ -494,7 +495,7 @@ class MicropolisReactiveCallback {
 			latestAgriculturalMonth = agriculturalResult;
 		}
 		if (typeof localStorage !== 'undefined') saveScenarioData(scenario);
-		if (advanced !== loadScenarioData(scenarioId) || agriculturalResult) mapRevision++;
+		if (advanced !== scenarioBeforeAdvance || agriculturalResult) mapRevision++;
 		refreshCityClimateIndex();
 		const current = engine;
 		const key = `${year}-${String(month + 1).padStart(2, '0')}`;
