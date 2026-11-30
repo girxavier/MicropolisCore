@@ -4,6 +4,7 @@ import type { MainModule } from '../types/micropolisengine.d.js';
 import type { Micropolis, Callback, JSCallback } from '../types/micropolisengine.d.js';
 import { loadMicropolisBrowserModule } from '$lib/wasm/browser';
 import { createMapMopViews } from '$lib/wasm/views';
+import { calculateReferenceStartingFunds, isReferenceCityFile } from '$lib/smcity/startingBudget';
 
 export let micropolisengine: MainModule | null = null;
 let sharedSimulator: MicropolisSimulator | null = null;
@@ -371,11 +372,23 @@ export class MicropolisSimulator {
         return loaded;
     }
 
+    private applyReferenceCityStartingBudget(fileName: string) {
+        if (!this.micropolis || !this.micropolisengine || !isReferenceCityFile(fileName)) return;
+        // All five reference cities start at the same medium difficulty.
+        this.micropolis.setGameLevel(this.micropolisengine.GameLevel.LEVEL_MEDIUM);
+        this.micropolis.setFunds(calculateReferenceStartingFunds(
+            this.micropolis.totalPop,
+            this.micropolis.landValueAverage
+        ));
+    }
+
     loadDefaultCityOnce() {
 		if (this.micropolis && !this.hasLoadedCity) {
-			this.micropolis.loadCity(this.cityFileName);
+			const loaded = this.micropolis.loadCity(this.cityFileName);
+            if (loaded) this.applyReferenceCityStartingBudget(this.cityFileName);
 			this.hasLoadedCity = true;
 			this.syncMapViews();
+            this.render();
 		}
 	}
 
@@ -386,6 +399,7 @@ export class MicropolisSimulator {
         if (loaded) {
             this.cityFileName = fileName;
             this.hasLoadedCity = true;
+            this.applyReferenceCityStartingBudget(fileName);
             if (this.editorSavedFunds !== null) {
                 this.editorSavedFunds = this.micropolis.totalFunds;
                 this.micropolis.setFunds(1_000_000_000);
