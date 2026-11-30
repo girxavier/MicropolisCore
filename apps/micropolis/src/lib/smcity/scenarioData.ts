@@ -29,6 +29,19 @@ export interface MonthlyPressureModifiers {
   agricultural: number;
 }
 
+/** A voted budget is staged in December and only becomes active in its target year. */
+export interface PendingAnnualBudget {
+  effectiveYear: number;
+  tax: number;
+  roads: number;
+  fire: number;
+  police: number;
+  education: number;
+  culture: number;
+  leisure: number;
+  municipalPolicy: MunicipalPolicy;
+}
+
 export interface AgriculturalZone {
   id: string;
   x: number;
@@ -78,6 +91,8 @@ export interface ScenarioData {
   monthlyPressureModifiers?: MonthlyPressureModifiers;
   /** Annual policy questionnaire; choices remain in force until the next council changes them. */
   municipalPolicy?: MunicipalPolicy;
+  /** Budget approved at the previous December council, waiting for January activation. */
+  pendingAnnualBudget?: PendingAnnualBudget;
 }
 export interface ScenarioSaveBundle {
   format: 'smcity-scenario-save';
@@ -109,6 +124,16 @@ export function createEmptyScenarioData(scenarioId: string): ScenarioData {
     monthlyPressureModifiers: { residential: 0, commercial: 0, industrial: 0, agricultural: 0 },
     municipalPolicy: { housing: 'balanced', economy: 'balanced', climate: 'balanced', agriculture: 'balanced', mobility: 'balanced' }
   };
+}
+
+export function scheduleAnnualBudget(data: ScenarioData, budget: PendingAnnualBudget): ScenarioData {
+  const allocations = [budget.roads, budget.fire, budget.police, budget.education, budget.culture, budget.leisure];
+  if (!Number.isInteger(budget.effectiveYear) || budget.effectiveYear < 2026 ||
+      !Number.isInteger(budget.tax) || budget.tax < 0 || budget.tax > 20 ||
+      allocations.some(value => !Number.isInteger(value) || value < 0 || value > 100)) {
+    throw new RangeError('Invalid annual budget proposal');
+  }
+  return { ...data, updatedAt: new Date().toISOString(), pendingAnnualBudget: { ...budget, municipalPolicy: { ...budget.municipalPolicy } } };
 }
 
 export function normalizeScenarioId(value: string): string {
