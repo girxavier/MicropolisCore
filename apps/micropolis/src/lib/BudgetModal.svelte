@@ -1,5 +1,6 @@
 <script lang="ts">
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
+  import { loadScenarioData, saveScenarioData, updateMunicipalBudgetPolicy } from '$lib/smcity/scenarioData';
 
   let tab = $state<'budget'|'statistics'|'cartography'>('budget');
   let tax = $state(7);
@@ -27,9 +28,10 @@
     roads = saved.roads ?? Math.round((engine?.roadPercent ?? 1) * 100);
     fire = saved.fire ?? Math.round((engine?.firePercent ?? 1) * 100);
     police = saved.police ?? Math.round((engine?.policePercent ?? 1) * 100);
-    education = saved.education ?? 15;
-    culture = saved.culture ?? 15;
-    leisure = saved.leisure ?? 15;
+    const scenario = loadScenarioData(micropolisReactive.cityFileName || micropolisReactive.cityName || 'default');
+    education = scenario.municipalBudgetPolicy?.education ?? saved.education ?? 15;
+    culture = scenario.municipalBudgetPolicy?.culture ?? saved.culture ?? 15;
+    leisure = scenario.municipalBudgetPolicy?.leisure ?? saved.leisure ?? 15;
   }
 
   $effect(() => {
@@ -37,9 +39,10 @@
   });
 
   function persist() {
-    localStorage.setItem(scenarioStorageKey(), JSON.stringify({
-      tax, roads, fire, police, education, culture, leisure
-    }));
+    localStorage.setItem(scenarioStorageKey(), JSON.stringify({ tax, roads, fire, police }));
+    const scenarioId = micropolisReactive.cityFileName || micropolisReactive.cityName || 'default';
+    const scenario = loadScenarioData(scenarioId);
+    saveScenarioData(updateMunicipalBudgetPolicy(scenario, { education, culture, leisure }));
   }
 
   function apply() {
