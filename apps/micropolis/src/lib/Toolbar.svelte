@@ -47,6 +47,7 @@
 		micropolisReactive.poke.clearMap();
 		micropolisReactive.clearScenarioZoneLocks();
 		micropolisReactive.clearScenarioAgriculturalZones();
+		micropolisReactive.clearScenarioCivicFacilities();
 		micropolisReactive.refreshCityClimateIndex();
 		micropolisReactive.syncFromEngine();
 		editorNotice = 'Carte réinitialisée.';
@@ -70,6 +71,7 @@
 		);
 		micropolisReactive.clearScenarioZoneLocks();
 		micropolisReactive.clearScenarioAgriculturalZones();
+		micropolisReactive.clearScenarioCivicFacilities();
 		micropolisReactive.refreshCityClimateIndex();
 		micropolisReactive.syncFromEngine();
 		lastGeneratedRiverFlow = config.river.enabled ? { from: config.river.from, to: config.river.to } : undefined;
@@ -105,6 +107,7 @@
 		micropolisReactive.poke.loadTerrainTiles(snapshot.width, snapshot.height, snapshot.tiles);
 		micropolisReactive.clearScenarioZoneLocks();
 		micropolisReactive.clearScenarioAgriculturalZones();
+		micropolisReactive.clearScenarioCivicFacilities();
 		micropolisReactive.refreshCityClimateIndex();
 		lastGeneratedRiverFlow = snapshot.riverFlow;
 		editorNotice = `Terrain chargé · ${snapshot.name}.`;
