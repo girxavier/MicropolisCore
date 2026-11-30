@@ -805,6 +805,7 @@
       JSON.stringify(agriculturalDataBefore.agriculturalZones) !== JSON.stringify(agriculturalDataAfter.agriculturalZones);
     const civicDataChanged =
       JSON.stringify(agriculturalDataBefore.civicFacilities ?? {}) !== JSON.stringify(agriculturalDataAfter.civicFacilities ?? {});
+    if (civicDataChanged) micropolisReactive.refreshCivicFacilityNeeds();
     if (before && afterMap) {
       const changes: Array<{ index: number; before: number; after: number }> = [];
       for (let i = 0; i < Math.min(before.length, afterMap.length); i++) {
