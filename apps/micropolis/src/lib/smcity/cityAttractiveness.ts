@@ -196,7 +196,7 @@ export function calculateMonthlyCityPressureModifiers(
 
   const publicServicesQuality = suitability(input.residential.publicServicesQuality, 'publicServicesQuality');
   const commercialServicesQuality = suitability(input.residential.commercialServicesQuality, 'commercialServicesQuality');
-  const excessTax = clamp((input.residential.taxRate - 5) / 10, 0, 1);
+  const excessTax = clamp((input.residential.taxRate - 5) / 15, 0, 1);
   const progressiveTaxBurden = Math.pow(excessTax, 1.5);
   const employmentAvailability = suitability(input.residential.employmentAvailability, 'employmentAvailability');
 
