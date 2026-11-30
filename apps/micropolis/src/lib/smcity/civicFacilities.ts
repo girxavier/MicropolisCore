@@ -84,6 +84,26 @@ export function assessCivicFacilityNeeds(
   }).sort((a, b) => a.priority - b.priority);
 }
 
+/** Weighted civic-service coverage, normalized to 0..1 for the residential attractiveness model. */
+export function calculateCivicWellbeing(
+  population: number,
+  placements: readonly CivicFacilityPlacement[]
+): number {
+  if (!Number.isFinite(population) || population < 0) throw new RangeError('Population must be a non-negative number');
+  if (population === 0) return 0;
+  const counts = new Map<string, number>();
+  for (const placement of placements) counts.set(placement.typeId, (counts.get(placement.typeId) ?? 0) + 1);
+  let expectedWeight = 0;
+  let coveredWeight = 0;
+  for (const facility of civicFacilityCatalog) {
+    if (population < facility.minimumPopulation || facility.wellbeing <= 0) continue;
+    const expected = Math.max(1, Math.ceil(population / facility.residentsPerFacility));
+    expectedWeight += expected * facility.wellbeing;
+    coveredWeight += Math.min(expected, counts.get(facility.id) ?? 0) * facility.wellbeing;
+  }
+  return expectedWeight > 0 ? Math.max(0, Math.min(1, coveredWeight / expectedWeight)) : 0;
+}
+
 export function getCivicFacilitySpec(typeId: string): CivicFacilitySpec | undefined {
   return civicFacilityCatalog.find((facility) => facility.id === typeId);
 }
