@@ -16,7 +16,7 @@ import { computeAnnualCityClimateIndex, computeMapCellTemperatures, computeMapCi
 import { advanceAgriculturalDevelopment, changeAgriculturalAssignment, getAnnualClimateIndices, type AgriculturalSpecializationId, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
 import { resolveConstructionTypeFromTileId } from './smcity/constructionCatalog';
 import { simulateAgriculturalMonth, persistAgriculturalMonthResult, type MonthlyAgriculturalSimulation } from './smcity/agriculturalSimulation';
-import { assessCivicFacilityNeeds, calculateCivicWellbeing, type CivicFacilityNeed } from './smcity/civicFacilities';
+import { assessCivicFacilityNeeds, calculateCivicWellbeing, getCivicFacilitySpec, type CivicFacilityNeed } from './smcity/civicFacilities';
 import { applyMonthlyCityPressureModifiers, calculateMonthlyCityPressureModifiers, type CityAttractivenessInputs, type CityPressureModifiers } from './smcity/cityAttractiveness';
 import {
 	dismissClimatePublication as dismissStoredClimatePublication,
@@ -445,13 +445,15 @@ class MicropolisReactiveCallback {
 			tileId,
 			constructionTypeId: (() => {
 				const scenarioId = cityFileName || engine?.cityName || 'default';
-				const agriculturalZone = Object.values(loadScenarioData(scenarioId).agriculturalZones ?? {})
+				const scenario = loadScenarioData(scenarioId);
+				const agriculturalZone = Object.values(scenario.agriculturalZones ?? {})
 					.find((zone) => Math.abs(zone.x - x) <= 1 && Math.abs(zone.y - y) <= 1);
-				return agriculturalZone
-					? (agriculturalZone.specialization && agriculturalZone.productionMode
-						? `A.${agriculturalZone.specialization}.D${Math.max(1, agriculturalZone.level)}.${agriculturalZone.productionMode}`
-						: 'A.ZONE.D0')
-					: resolveConstructionTypeFromTileId(tileId);
+				if (agriculturalZone) return agriculturalZone.specialization && agriculturalZone.productionMode
+					? `A.${agriculturalZone.specialization}.D${Math.max(1, agriculturalZone.level)}.${agriculturalZone.productionMode}`
+					: 'A.ZONE.D0';
+				const civicFacility = Object.values(scenario.civicFacilities ?? {})
+					.find((facility) => Math.abs(facility.x - x) <= 1 && Math.abs(facility.y - y) <= 1);
+				return civicFacility?.typeId ?? resolveConstructionTypeFromTileId(tileId);
 			})()
 		};
 	}
@@ -492,6 +494,15 @@ class MicropolisReactiveCallback {
 		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
 		const engine = attachedSimulator?.micropolis;
 		let scenario = loadScenarioData(scenarioId);
+		// Each operating facility consumes a recurring share of the municipal budget.
+		// Annual maintenance is spread evenly over the twelve simulated months.
+		if (engine) {
+			const monthlyCivicMaintenance = Object.values(scenario.civicFacilities ?? {}).reduce(
+				(total, facility) => total + (getCivicFacilitySpec(facility.typeId)?.annualMaintenanceCost ?? 0) / 12,
+				0
+			);
+			if (monthlyCivicMaintenance > 0) engine.setFunds(engine.totalFunds - monthlyCivicMaintenance);
+		}
 		const currentPopulation = engine
 			? Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20)
 			: cityPop;
