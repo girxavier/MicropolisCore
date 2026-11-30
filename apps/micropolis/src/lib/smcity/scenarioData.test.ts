@@ -12,7 +12,9 @@ import {
   getScenarioZoneLock,
   parseScenarioSave,
   serializeScenarioSave,
-  updateScenarioTypeProperty
+  updateScenarioTypeProperty,
+  getAgriculturalMarketLocalShare,
+  updateAgriculturalMarketOrientation
 } from './scenarioData';
 
 describe('SmCity scenario data', () => {
@@ -112,5 +114,40 @@ describe('SmCity scenario data', () => {
     expect(restored.constructionTypes['R.D1'].climateIndex).toBe(-20);
     expect(getScenarioZoneLock(restored, 12, 34)).toBe(true);
     expect(getScenarioZoneLock(restored, 16, 34)).toBe(true);
+  });
+});
+
+
+describe('Agricultural market allocation policy', () => {
+  it('stores the five agreed local/export positions independently for each crop stage', () => {
+    let data = createEmptyScenarioData('orleans');
+    const shares = [100, 75, 50, 25, 0] as const;
+    shares.forEach((share, index) => {
+      data = updateAgriculturalMarketOrientation(data, 'MAR', index as 0 | 1 | 2 | 3 | 4, share);
+    });
+    expect(getAgriculturalMarketLocalShare(data, 'MAR', 0)).toBe(100);
+    expect(getAgriculturalMarketLocalShare(data, 'MAR', 1)).toBe(75);
+    expect(getAgriculturalMarketLocalShare(data, 'MAR', 2)).toBe(50);
+    expect(getAgriculturalMarketLocalShare(data, 'MAR', 3)).toBe(25);
+    expect(getAgriculturalMarketLocalShare(data, 'MAR', 4)).toBe(0);
+    expect(getAgriculturalMarketLocalShare(data, 'CER', 1)).toBeUndefined();
+  });
+
+  it('rejects any market share outside the five supported positions', () => {
+    expect(() => updateAgriculturalMarketOrientation(
+      createEmptyScenarioData('orleans'), 'MAR', 1, 60 as 0 | 25 | 50 | 75 | 100
+    )).toThrow(RangeError);
+  });
+
+  it('preserves market orientations in scenario save exports', () => {
+    let scenario = createEmptyScenarioData('orleans');
+    scenario = updateAgriculturalMarketOrientation(scenario, 'CER', 3, 25);
+    const serialized = serializeScenarioSave({
+      format: 'smcity-scenario-save',
+      version: 1,
+      scenario,
+      game: { cityFileName: 'orleans.cty', cityName: 'Orléans', cityYear: 2026, cityMonth: 0 }
+    });
+    expect(parseScenarioSave(serialized).scenario.agriculturalMarketOrientations?.CER?.[3]).toBe(25);
   });
 });
