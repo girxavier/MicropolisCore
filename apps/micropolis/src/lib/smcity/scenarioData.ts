@@ -18,8 +18,9 @@ export interface AgriculturalZone {
   soilFertility?: number;
 }
 
-export type AgriculturalMarketOrientations = Partial<
-  Record<AgriculturalSpecializationId, Partial<Record<AgriculturalDevelopmentLevel, AgriculturalMarketLocalShare>>>
+export type AgriculturalMarketOrientations = Record<
+  string,
+  Partial<Record<AgriculturalDevelopmentLevel, AgriculturalMarketLocalShare>>
 >;
 
 export interface ScenarioData {
