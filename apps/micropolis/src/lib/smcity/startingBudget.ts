@@ -1,18 +1,15 @@
 /**
- * Starting treasury for the five reference cities.
+ * Shared starting conditions for the five SmCity reference cities.
  *
- * We normalize their difficulty to Micropolis' medium level before applying
- * the same tax rule to each city. The engine's collectTax() first performs
- * integer division by 120, then applies the tax rate and FLevels[medium] = 1.2.
+ * These are deliberate game-design defaults, not values derived from each
+ * map's population or land value: every reference mayor starts identically.
  */
 export const REFERENCE_CITY_IDS = ['marseille', 'gap', 'orleans', 'brest', 'toulouse'] as const;
+export const REFERENCE_CITY_STARTING_FUNDS = 250_000;
+export const REFERENCE_CITY_STARTING_TAX = 5;
 
-export function calculateReferenceStartingFunds(totalPop: number, landValueAverage: number): number {
-  const population = Number.isFinite(totalPop) ? Math.max(0, Math.trunc(totalPop)) : 0;
-  const landValue = Number.isFinite(landValueAverage) ? Math.max(0, Math.trunc(landValueAverage)) : 0;
-  const taxableBase = Math.trunc((population * landValue) / 120);
-  // 2% tax rate × medium-difficulty multiplier (1.2).
-  return Math.trunc(taxableBase * 2 * 1.2);
+export function calculateReferenceStartingFunds(): number {
+  return REFERENCE_CITY_STARTING_FUNDS;
 }
 
 export function isReferenceCityFile(fileName: string): boolean {
