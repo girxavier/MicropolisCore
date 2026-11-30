@@ -14,6 +14,14 @@ export interface MunicipalBudgetPolicy {
   leisure: number;
 }
 
+export interface MunicipalPolicy {
+  housing: 'affordable' | 'balanced' | 'market';
+  economy: 'local' | 'balanced' | 'export';
+  climate: 'adaptation' | 'balanced' | 'growth';
+  agriculture: 'agroecology' | 'balanced' | 'intensive';
+  mobility: 'public' | 'balanced' | 'road';
+}
+
 export interface MonthlyPressureModifiers {
   residential: number;
   commercial: number;
@@ -66,6 +74,8 @@ export interface ScenarioData {
   municipalBudgetPolicy?: MunicipalBudgetPolicy;
   /** Last smoothed monthly climate/market corrections, retained across save/load. */
   monthlyPressureModifiers?: MonthlyPressureModifiers;
+  /** Annual policy questionnaire; choices remain in force until the next council changes them. */
+  municipalPolicy?: MunicipalPolicy;
 }
 export interface ScenarioSaveBundle {
   format: 'smcity-scenario-save';
@@ -94,7 +104,8 @@ export function createEmptyScenarioData(scenarioId: string): ScenarioData {
     agriculturalZones: {},
     agriculturalMarketOrientations: {},
     municipalBudgetPolicy: { education: 15, culture: 15, leisure: 15 },
-    monthlyPressureModifiers: { residential: 0, commercial: 0, industrial: 0, agricultural: 0 }
+    monthlyPressureModifiers: { residential: 0, commercial: 0, industrial: 0, agricultural: 0 },
+    municipalPolicy: { housing: 'balanced', economy: 'balanced', climate: 'balanced', agriculture: 'balanced', mobility: 'balanced' }
   };
 }
 
@@ -159,6 +170,21 @@ export function updateScenarioTypeProperty(
       [typeId]: { ...(data.constructionTypes[typeId] ?? {}), [property]: value }
     }
   };
+}
+
+/** Store the annual policy questionnaire choices with the city scenario. */
+export function updateMunicipalPolicy(data: ScenarioData, policy: MunicipalPolicy): ScenarioData {
+  const valid = {
+    housing: ['affordable', 'balanced', 'market'],
+    economy: ['local', 'balanced', 'export'],
+    climate: ['adaptation', 'balanced', 'growth'],
+    agriculture: ['agroecology', 'balanced', 'intensive'],
+    mobility: ['public', 'balanced', 'road']
+  } as const;
+  if (!Object.entries(valid).every(([key, choices]) => choices.includes(policy[key as keyof MunicipalPolicy] as never))) {
+    throw new RangeError('Invalid municipal policy choice');
+  }
+  return { ...data, updatedAt: new Date().toISOString(), municipalPolicy: { ...policy } };
 }
 
 /** Persist the annual policy envelopes alongside the rest of the city scenario. */
@@ -388,7 +414,8 @@ export function loadScenarioData(scenarioId: string): ScenarioData {
       agriculturalFoodStockTonnes: Number.isFinite(parsed.agriculturalFoodStockTonnes) && (parsed.agriculturalFoodStockTonnes ?? 0) >= 0 ? parsed.agriculturalFoodStockTonnes : 0,
       agriculturalMarketOrientations: parsed.agriculturalMarketOrientations ?? {},
       municipalBudgetPolicy: parsed.municipalBudgetPolicy ?? { education: 15, culture: 15, leisure: 15 },
-      monthlyPressureModifiers: parsed.monthlyPressureModifiers ?? { residential: 0, commercial: 0, industrial: 0, agricultural: 0 }
+      monthlyPressureModifiers: parsed.monthlyPressureModifiers ?? { residential: 0, commercial: 0, industrial: 0, agricultural: 0 },
+      municipalPolicy: parsed.municipalPolicy ?? { housing: 'balanced', economy: 'balanced', climate: 'balanced', agriculture: 'balanced', mobility: 'balanced' }
     };
   } catch {
     return createEmptyScenarioData(scenarioId);
