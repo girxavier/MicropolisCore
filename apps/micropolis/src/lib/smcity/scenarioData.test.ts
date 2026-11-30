@@ -20,7 +20,8 @@ import {
   updateAgriculturalMarketOrientation,
   updateMunicipalBudgetPolicy,
   updateMunicipalPolicy,
-  scheduleAnnualBudget
+  scheduleAnnualBudget,
+  isBudgetPreparationMonth
 } from './scenarioData';
 
 describe('SmCity scenario data', () => {
@@ -94,6 +95,14 @@ describe('SmCity scenario data', () => {
       housing: 'invalid' as never, economy: 'local', climate: 'adaptation',
       agriculture: 'agroecology', mobility: 'public'
     })).toThrow(RangeError);
+  });
+
+  it('allows budget preparation only in November and December', () => {
+    expect(isBudgetPreparationMonth(9)).toBe(false);  // October
+    expect(isBudgetPreparationMonth(10)).toBe(true);  // November
+    expect(isBudgetPreparationMonth(11)).toBe(true);  // December
+    expect(isBudgetPreparationMonth(0)).toBe(false);  // January
+    expect(() => isBudgetPreparationMonth(12)).toThrow(RangeError);
   });
 
   it('stages the December budget vote without changing active policies before January', () => {
