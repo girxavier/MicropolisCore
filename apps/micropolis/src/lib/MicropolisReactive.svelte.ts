@@ -1172,13 +1172,10 @@ export const micropolisReactive = {
 		doBudget(): void {
 			requireMicropolis().doBudget();
 			syncFromEngine();
-			budgetModalRequested = false;
 		},
 		applyBudget(): void {
 			requireMicropolis().applyBudget();
 			syncFromEngine();
-			budgetModalRequested = false;
-			attachedSimulator?.setPaused(false);
 		},
 		setAutoBudget(enabled: boolean): void {
 			requireMicropolis().setAutoBudget(enabled);
