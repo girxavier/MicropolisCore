@@ -50,10 +50,10 @@
   // Map tile IDs are 10-bit values (0–1023); MOP data selects the tileset (0–9).
   // Keeping tileCount and tilesPerSet at 1024 makes the renderer calculate
   // 32 rows per set and select the correct 512×512 block from the atlas.
-  // Nine unused engine tile IDs reserved for agriculture; avoid 841–843 (fountain animation).
-  // MOP values 1–6 identify D0–D5. BIO and conventional parcels deliberately
-  // share the same sprite series: their differences belong to the simulation,
-  // not to a fragile post-render colour filter.
+  // Nine unused engine tile IDs reserved for scenario overlays; avoid 841–843 (fountain animation).
+  // MOP values 1–24 identify crop/stage variants; 25+ identify civic facilities.
+  // BIO and conventional parcels deliberately share the same sprite series:
+  // their differences belong to the simulation, not to a post-render colour filter.
   // In all.png, each crop occupies six adjacent 3×3 groups (D0–D5):
   // columns 3–20; MAR rows 31–33, ELE rows 34–36, CER rows 37–39,
   // and VIT rows 40–42. Rows 32+ continue in the next 512px atlas tileset.
@@ -805,7 +805,6 @@
       JSON.stringify(agriculturalDataBefore.agriculturalZones) !== JSON.stringify(agriculturalDataAfter.agriculturalZones);
     const civicDataChanged =
       JSON.stringify(agriculturalDataBefore.civicFacilities ?? {}) !== JSON.stringify(agriculturalDataAfter.civicFacilities ?? {});
-    if (civicDataChanged) micropolisReactive.refreshCivicFacilityNeeds();
     if (before && afterMap) {
       const changes: Array<{ index: number; before: number; after: number }> = [];
       for (let i = 0; i < Math.min(before.length, afterMap.length); i++) {
@@ -826,6 +825,7 @@
           if (agriculturalDataChanged || civicDataChanged) {
             saveScenarioData(field === 'before' ? agriculturalDataBefore : agriculturalDataAfter);
             micropolisReactive.refreshCityClimateIndex();
+            if (civicDataChanged) micropolisReactive.refreshCivicFacilityNeeds();
           }
           simulator.render();
         };
@@ -838,6 +838,8 @@
     }
     const feedback = toolResultMessage(result as { value: number });
     toolState.setLastToolFeedback(feedback);
+    const finalResultCode = typeof result === 'number' ? result : result.value;
+    if (finalResultCode === eng.ToolResult.TOOLRESULT_OK.value) micropolisReactive.refreshCivicFacilityNeeds();
     if (editorModeState.active || agriculturalLevel !== null || civicFacilityType !== null) micropolisReactive.refreshCityClimateIndex();
     simulator.render();
   }
