@@ -1,4 +1,5 @@
 import referenceCatalog from '../../../../../content/micropolis/smcity/construction-types.json';
+import { AGRICULTURAL_LIFECYCLE_RULES } from './agriculturalProfiles';
 
 export type ScenarioPropertyValue = number | string | boolean | null;
 export type ConstructionProperties = Record<string, ScenarioPropertyValue>;
@@ -169,6 +170,8 @@ export function upsertAgriculturalZone(data: ScenarioData, zone: AgriculturalZon
   if (!Number.isInteger(zone.x) || !Number.isInteger(zone.y) || zone.x < 1 || zone.y < 1 ||
       !Number.isInteger(zone.level) || zone.level < 0 || zone.level > 5 ||
       !Number.isInteger(zone.monthsInStage) || zone.monthsInStage < 0 || zone.monthsInStage > 11 ||
+      !['MAR', 'CER', 'ELE', 'VIT'].includes(zone.specialization) ||
+      !['BIO', 'CONV'].includes(zone.productionMode) ||
       (zone.soilFertility !== undefined && (!Number.isFinite(zone.soilFertility) || zone.soilFertility < 0 || zone.soilFertility > 1)) ||
       (zone.activityAgeMonths !== undefined && (!Number.isInteger(zone.activityAgeMonths) || zone.activityAgeMonths < 0)) ||
       (zone.lastStageRegressionAgeYears !== undefined && (!Number.isInteger(zone.lastStageRegressionAgeYears) || zone.lastStageRegressionAgeYears < 0))) {
@@ -231,11 +234,12 @@ export function advanceAgriculturalDevelopment(data: ScenarioData): ScenarioData
   for (const [key, zone] of Object.entries(current)) {
     const activityAgeMonths = (zone.activityAgeMonths ?? 0) + 1;
     const ageYears = Math.floor(activityAgeMonths / 12);
-    const regressionThreshold = zone.productionMode === 'BIO' ? 30 : 20;
+    const regressionThreshold = AGRICULTURAL_LIFECYCLE_RULES.firstStageRegressionAfterYears[zone.productionMode];
     const lastRegressionYear = zone.lastStageRegressionAgeYears ?? 0;
-    const shouldRegress = ageYears >= regressionThreshold && ageYears > lastRegressionYear && zone.level > 0;
+    const shouldRegress = ageYears >= regressionThreshold && ageYears > lastRegressionYear &&
+      (ageYears - regressionThreshold) % AGRICULTURAL_LIFECYCLE_RULES.stageRegressionIntervalYears === 0;
     const recoveringFertility = zone.soilRecoveryActive
-      ? Math.min(1, (zone.soilFertility ?? 1) + 0.01)
+      ? Math.min(1, (zone.soilFertility ?? 1) + AGRICULTURAL_LIFECYCLE_RULES.soilRecoveryPerMonthAfterChange)
       : zone.soilFertility;
 
     if (shouldRegress) {
@@ -243,10 +247,10 @@ export function advanceAgriculturalDevelopment(data: ScenarioData): ScenarioData
         ...zone,
         activityAgeMonths,
         level: Math.max(0, zone.level - 1),
-        monthsInStage: 0,
+        monthsInStage: zone.level > 0 ? 0 : zone.monthsInStage,
         lastStageRegressionAgeYears: ageYears,
         soilFertility: recoveringFertility,
-        soilRecoveryActive: zone.soilRecoveryActive && (recoveringFertility ?? 1) < 1
+        soilRecoveryActive: Boolean(zone.soilRecoveryActive && (recoveringFertility ?? 1) < 1)
       };
       continue;
     }
@@ -262,7 +266,7 @@ export function advanceAgriculturalDevelopment(data: ScenarioData): ScenarioData
       level: nextLevel,
       monthsInStage: nextMonthsInStage,
       soilFertility: recoveringFertility,
-      soilRecoveryActive: zone.soilRecoveryActive && (recoveringFertility ?? 1) < 1
+      soilRecoveryActive: Boolean(zone.soilRecoveryActive && (recoveringFertility ?? 1) < 1)
     };
   }
   return { ...data, updatedAt: new Date().toISOString(), agriculturalZones };
