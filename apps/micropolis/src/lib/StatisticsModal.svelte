@@ -24,14 +24,16 @@
   const open = $derived(micropolisReactive.statisticsModalRequested);
   const rows = $derived(micropolisReactive.monthlyCityHistory);
   const mapField = $derived(micropolisReactive.localClimateTemperatures);
+  const pollutionField = $derived(micropolisReactive.attachedSimulator?.micropolis?.getPollutionMap?.() ?? null);
   function close() { micropolisReactive.closeStatistics(); }
+  let mapMode = $state<'temperature'|'pollution'>('pollution');
   function drawMap() {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const values = mapField;
+    const values = mapMode === 'pollution' ? pollutionField : mapField;
     ctx.clearRect(0,0,120,100);
-    if (!values || values.length !== 12000) {
+    if (!values || values.length !== (mapMode === 'pollution' ? 3000 : 12000)) {
       ctx.fillStyle = '#303943'; ctx.fillRect(0,0,120,100); return;
     }
     let min = Infinity, max = -Infinity;
@@ -39,15 +41,22 @@
     const span = Math.max(0.01,max-min);
     for (let i=0;i<values.length;i++) {
       const t = (values[i]-min)/span;
-      const red = Math.round(35 + 210*t);
-      const blue = Math.round(220 - 175*t);
-      ctx.fillStyle = `rgb(${red},75,${blue})`;
-      const x = Math.floor(i/100), y = i%100;
-      ctx.fillRect(x,y,1,1);
+      if (mapMode === 'pollution') {
+        const intensity = Math.round(30 + 220*t);
+        ctx.fillStyle = `rgb(${intensity},${Math.round(45+35*(1-t))},${Math.round(35+20*(1-t))})`;
+        const x = Math.floor(i/50)*2, y = (i%50)*2;
+        ctx.fillRect(x,y,2,2);
+      } else {
+        const red = Math.round(35 + 210*t);
+        const blue = Math.round(220 - 175*t);
+        ctx.fillStyle = `rgb(${red},75,${blue})`;
+        const x = Math.floor(i/100), y = i%100;
+        ctx.fillRect(x,y,1,1);
+      }
     }
   }
   onMount(() => { drawMap(); });
-  $effect(() => { micropolisReactive.mapRevision; mapField; if (open) drawMap(); });
+  $effect(() => { micropolisReactive.mapRevision; mapField; pollutionField; mapMode; if (open) drawMap(); });
   function points(field: string) {
     const vals = rows.map(row => Number((row as Record<string, unknown>)[field] ?? 0));
     if (!vals.length) return '';
@@ -78,7 +87,7 @@
         </div>
       </div>
     {:else}
-      <div class="map-body"><h3>Température locale calculée · champ lissé</h3><p>Première couche cartographique disponible : influence thermique locale, calculée depuis les contributions des constructions et le lissage 3×3 déjà présent. Ce n'est pas encore une carte de pollution.</p><canvas bind:this={canvas} width="120" height="100"></canvas><div class="map-legend"><span>Influence plus fraîche</span><span>Influence plus chaude</span></div></div>
+      <div class="map-body"><h3>Cartes thématiques de la ville</h3><div class="map-switch"><button class:active={mapMode==='pollution'} onclick={() => mapMode='pollution'}>Pollution</button><button class:active={mapMode==='temperature'} onclick={() => mapMode='temperature'}>Température locale</button></div><p>{mapMode === 'pollution' ? 'Pollution spatiale issue de pollutionDensityMap, déjà calculée et lissée par le moteur Micropolis (résolution 60 × 50, affichée à 120 × 100).' : 'Influence thermique locale calculée depuis les contributions des constructions et le lissage 3×3.'}</p><canvas bind:this={canvas} width="120" height="100"></canvas><div class="map-legend"><span>{mapMode === 'pollution' ? 'Pollution faible' : 'Influence plus fraîche'}</span><span>{mapMode === 'pollution' ? 'Pollution forte' : 'Influence plus chaude'}</span></div></div>
     {/if}
     <footer><span>Les séries commencent à être collectées à partir de cette version.</span><button onclick={close}>Fermer</button></footer>
   </section>
@@ -89,6 +98,6 @@
 .stats-window{position:fixed;z-index:46;left:50%;top:50%;transform:translate(-50%,-50%);width:min(980px,94vw);max-height:88vh;overflow:auto;background:#111b27;color:#edf2f7;border:1px solid #536274;border-radius:8px;box-shadow:0 18px 60px #000b;font:13px ui-monospace,monospace}
 header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #394858}h2{font-size:17px;margin:0}header p{margin:4px 0 0;color:#aab8c7}.close{font-size:24px;background:none;border:0;color:inherit;cursor:pointer}
 .tabs{display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid #394858}.tabs button,footer button{background:#26374a;color:inherit;border:1px solid #536274;padding:7px 12px;border-radius:4px;cursor:pointer}.tabs button.active{background:#46617d}
-.stats-body{display:grid;grid-template-columns:210px 1fr;gap:16px;padding:16px}.series-list{display:flex;flex-direction:column;gap:9px}.series-list label{display:flex;gap:7px;align-items:center}.series-list i{width:9px;height:9px;border-radius:50%}.chart-heading{display:flex;justify-content:space-between;color:#c5d2df}svg{width:100%;height:230px;margin-top:12px;background:#0b131d;border:1px solid #334354}svg line{stroke:#334354;stroke-width:.35}.month-axis{display:flex;justify-content:space-between;color:#9eb0c2}.empty{color:#c6a96a;line-height:1.5}.data-table{margin-top:14px;max-height:230px;overflow:auto}.data-table>div{display:grid;grid-template-columns:1fr 1.4fr 1.3fr 1fr 1.2fr 1fr 1fr 1fr;gap:8px;padding:6px;border-bottom:1px solid #293847;font-size:11px}.data-head{font-weight:bold;color:#a9c5df}.map-body{padding:18px}.map-body p{max-width:760px;line-height:1.5;color:#bac7d3}.map-body canvas{display:block;width:min(720px,100%);height:auto;image-rendering:pixelated;border:1px solid #596a7a;background:#28323d}.map-legend{display:flex;justify-content:space-between;width:min(720px,100%);font-size:11px;color:#b9c9d8;margin-top:6px}footer{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-top:1px solid #394858;color:#9fb0c0;font-size:11px}
+.stats-body{display:grid;grid-template-columns:210px 1fr;gap:16px;padding:16px}.series-list{display:flex;flex-direction:column;gap:9px}.series-list label{display:flex;gap:7px;align-items:center}.series-list i{width:9px;height:9px;border-radius:50%}.chart-heading{display:flex;justify-content:space-between;color:#c5d2df}svg{width:100%;height:230px;margin-top:12px;background:#0b131d;border:1px solid #334354}svg line{stroke:#334354;stroke-width:.35}.month-axis{display:flex;justify-content:space-between;color:#9eb0c2}.empty{color:#c6a96a;line-height:1.5}.data-table{margin-top:14px;max-height:230px;overflow:auto}.data-table>div{display:grid;grid-template-columns:1fr 1.4fr 1.3fr 1fr 1.2fr 1fr 1fr 1fr;gap:8px;padding:6px;border-bottom:1px solid #293847;font-size:11px}.data-head{font-weight:bold;color:#a9c5df}.map-body{padding:18px}.map-body p{max-width:760px;line-height:1.5;color:#bac7d3}.map-switch{display:flex;gap:8px;margin:10px 0}.map-switch button{background:#26374a;color:inherit;border:1px solid #536274;padding:6px 10px;border-radius:4px;cursor:pointer}.map-switch button.active{background:#46617d}.map-body canvas{display:block;width:min(720px,100%);height:auto;image-rendering:pixelated;border:1px solid #596a7a;background:#28323d}.map-legend{display:flex;justify-content:space-between;width:min(720px,100%);font-size:11px;color:#b9c9d8;margin-top:6px}footer{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-top:1px solid #394858;color:#9fb0c0;font-size:11px}
 @media(max-width:650px){.stats-body{grid-template-columns:1fr}.series-list{display:grid;grid-template-columns:1fr 1fr}.stats-window{max-height:94vh}}
 </style>
