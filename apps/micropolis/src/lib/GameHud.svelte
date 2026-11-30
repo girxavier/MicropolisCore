@@ -71,7 +71,7 @@
 		<details open>
 			<summary>
 				<span>CLIMAT · {dateLabel}</span>
-				<strong>{micropolisReactive.climateReady ? `${micropolisReactive.temperatureMin.toFixed(1)} / ${micropolisReactive.temperatureMax.toFixed(1)} °C` : '— °C'}</strong>
+				<strong>{weatherLabel} · {micropolisReactive.climateReady ? `${micropolisReactive.temperatureMin.toFixed(1)} / ${micropolisReactive.temperatureMax.toFixed(1)} °C` : '— °C'}</strong>
 			</summary>
 			<div class="panel-content">
 				<div class="climate-readings">
