@@ -4,8 +4,18 @@
 	let expanded = $state(false);
 	const publication = $derived(micropolisReactive.climatePublication);
 	const budgetNoticeYear = $derived(micropolisReactive.annualBudgetNoticeYear);
+	const civicNeed = $derived(micropolisReactive.civicFacilityNeeds[0] ?? null);
 </script>
 
+{#if civicNeed}
+	<div class="publication-stack civic-need-stack">
+		<div class="message-bar civic-need" role="status" aria-live="polite">
+			<span class="publication-tag">DEMANDE DES HABITANTS</span>
+			<span class="civic-need-copy">{civicNeed.message}</span>
+			<span class="civic-need-cost">Construction : {civicNeed.constructionCost.toLocaleString('fr-FR')} $ · Entretien annuel : {civicNeed.annualMaintenanceCost.toLocaleString('fr-FR')} $</span>
+		</div>
+	</div>
+{/if}
 {#if budgetNoticeYear !== null}
 	<div class="publication-stack budget-notice-stack">
 		<div class="message-bar important budget-notice" role="status" aria-live="polite">
@@ -68,6 +78,10 @@
 		border-top-color: rgba(255, 120, 80, 0.75);
 		background: rgba(48, 16, 12, 0.96);
 	}
+	.civic-need-stack { border-top: 1px solid rgba(130, 190, 160, .45); }
+	.civic-need { flex-wrap: wrap; justify-content: space-between; background: rgba(12, 42, 34, .97); border-top-color: #6bbd9a; }
+	.civic-need-copy { flex: 1 1 20rem; text-align: left; }
+	.civic-need-cost { flex: 0 0 auto; color: #b6d9c6; font-size: .68rem; }
 	.budget-notice-stack { border-top: 1px solid rgba(255, 180, 90, .45); }
 	.budget-notice { flex-wrap: wrap; justify-content: space-between; background: rgba(62, 35, 10, .97); border-top-color: #e4a64d; }
 	.budget-notice-copy { flex: 1 1 20rem; text-align: left; }
