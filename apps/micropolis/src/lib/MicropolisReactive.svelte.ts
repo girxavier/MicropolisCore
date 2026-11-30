@@ -15,6 +15,7 @@ import { commandBus } from './CommandBus';
 import { computeAnnualCityClimateIndex, computeMapCellTemperatures, computeMapCityClimateIndex } from './smcity/urbanClimate';
 import { advanceAgriculturalDevelopment, changeAgriculturalAssignment, getAnnualClimateIndices, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
 import { resolveConstructionTypeFromTileId } from './smcity/constructionCatalog';
+import { simulateAgriculturalMonth, persistAgriculturalMonthResult, type MonthlyAgriculturalSimulation } from './smcity/agriculturalSimulation';
 import {
 	dismissClimatePublication as dismissStoredClimatePublication,
 	loadClimatePublicationState,
@@ -29,6 +30,8 @@ import {
 
 // --- Attached simulator (not exported; drives sync + optional actions) ---
 let attachedSimulator = $state<MicropolisSimulator | null>(null);
+
+function editorModeStatePlaceholder(): boolean { return false; }
 
 function requireMicropolis(): Micropolis {
 	const m = attachedSimulator?.micropolis;
@@ -101,6 +104,10 @@ let climateWeather = $state<WeatherSummary | null>(null);
 let climatePublicationRevision = $state(0);
 let localClimateTemperatures: Float32Array | null = null;
 let zoneLockRevision = $state(0);
+let demandA = $state(0);
+let latestAgriculturalMonth = $state<MonthlyAgriculturalSimulation | null>(null);
+let monthlyCityHistory = $state<Array<{ key: string; year: number; month: number; rPressure: number; cPressure: number; iPressure: number; aPressure: number; rActivity: number; cActivity: number; iActivity: number; population: number; pollution: number; treasury: number; temperature: number | null; climateIndex: number | null; sunshine: number | null; localProductionTonnes: number; importsTonnes: number }>>([]);
+let statisticsModalRequested = $state(false);
 
 function syncFromEngine(): void {
 	const m = attachedSimulator?.micropolis;
@@ -454,13 +461,57 @@ class MicropolisReactiveCallback {
 		cityYear = year;
 		cityMonth = month;
 		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
-		const scenario = loadScenarioData(scenarioId);
+		const engine = attachedSimulator?.micropolis;
+		let scenario = loadScenarioData(scenarioId);
 		const advanced = advanceAgriculturalDevelopment(scenario);
-		if (advanced !== scenario) {
-			saveScenarioData(advanced);
-			mapRevision++;
+		if (advanced !== scenario) scenario = advanced;
+
+		// Run the agricultural economy exactly once per real Micropolis month.
+		// The engine's own forecast supplies rainfall/sunshine/temperatures; no synthetic weather is substituted.
+		let agriculturalResult: MonthlyAgriculturalSimulation | null = null;
+		const forecast = engine && climateReady && typeof engine.getClimateForecast === 'function'
+			? engine.getClimateForecast(1)[0]
+			: undefined;
+		if (engine && forecast && Object.keys(scenario.agriculturalZones ?? {}).length > 0) {
+			const orientations = { ...(scenario.agriculturalMarketOrientations ?? {}) };
+			for (const crop of ['MAR', 'ELE', 'CER', 'VIT']) {
+				orientations[crop] ??= {};
+				for (let stage = 0; stage <= 5; stage++) orientations[crop][stage as 0|1|2|3|4|5] ??= 50;
+			}
+			scenario = { ...scenario, agriculturalMarketOrientations: orientations };
+			const population = Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20);
+			const conditionsByParcelId = Object.fromEntries(Object.entries(scenario.agriculturalZones).map(([id]) => [id, {
+				month: Math.max(0, Math.min(11, forecast.month)), rainfallMm: forecast.precipitationMm,
+				sunshineHours: forecast.sunshineHours, minimumTemperatureC: forecast.tmin,
+				maximumTemperatureC: forecast.tmax
+			}]));
+			agriculturalResult = simulateAgriculturalMonth({
+				scenario, population, foodNeedPerResidentTonnesPerMonth: 0.045,
+				conditionsByParcelId, externalDemandTonnesByType: { MAR: 0, ELE: 0, CER: 0, VIT: 0 },
+				residentialDemand: engine.resValve, commercialDemand: engine.comValve
+			});
+			scenario = persistAgriculturalMonthResult(scenario, agriculturalResult);
+			demandA = Math.round(agriculturalResult.agriculturalDemand.agriculturalPressure);
+			latestAgriculturalMonth = agriculturalResult;
 		}
+		if (typeof localStorage !== 'undefined') saveScenarioData(scenario);
+		if (advanced !== loadScenarioData(scenarioId) || agriculturalResult) mapRevision++;
 		refreshCityClimateIndex();
+		const current = engine;
+		const key = `${year}-${String(month + 1).padStart(2, '0')}`;
+		const row = {
+			key, year, month, rPressure: current?.resValve ?? demandR, cPressure: current?.comValve ?? demandC,
+			iPressure: current?.indValve ?? demandI, aPressure: demandA,
+			rActivity: current?.resPop ?? 0, cActivity: current?.comPop ?? 0, iActivity: current?.indPop ?? 0,
+			population: current ? Math.max(0, (current.resPop + 8 * (current.comPop + current.indPop)) * 20) : cityPop,
+			pollution: current?.pollutionAverage ?? 0, treasury: current?.totalFunds ?? totalFunds,
+			temperature: current?.climateReady ? current.temperatureMean : null,
+			climateIndex: cityClimateIndex, sunshine: forecast?.sunshineHours ?? null,
+			localProductionTonnes: agriculturalResult?.foodBalance.localProductionTonnes ?? 0,
+			importsTonnes: agriculturalResult?.foodBalance.importsRequiredTonnes ?? 0
+		};
+		monthlyCityHistory = [...monthlyCityHistory.filter(item => item.key !== key), row].slice(-12);
+		historyRevision++;
 	}
 
 	updateClimate(
@@ -998,10 +1049,12 @@ export const micropolisReactive = {
 	get demandI() {
 		return demandI;
 	},
-	/** Provisional agricultural market pressure: food demand is weighted toward residents. */
-	get demandA() {
-		return Math.round(demandR * 0.7 + demandC * 0.2 + demandI * 0.1);
-	},
+	get demandA() { return demandA; },
+	get latestAgriculturalMonth() { return latestAgriculturalMonth; },
+	get monthlyCityHistory() { void historyRevision; return monthlyCityHistory; },
+	get statisticsModalRequested() { return statisticsModalRequested; },
+	openStatistics(): void { statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
+	closeStatistics(): void { statisticsModalRequested = false; if (!editorModeStatePlaceholder()) attachedSimulator?.setPaused(false); },
 	get gameLevel() {
 		return gameLevel;
 	},
