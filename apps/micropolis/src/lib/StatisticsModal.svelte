@@ -140,7 +140,7 @@
                 <polyline points={linePoints(item)} fill="none" stroke={item.color} stroke-width="1.1" vector-effect="non-scaling-stroke"/>
                 {#each chartPoints(item) as point, index}
                   {#if point}
-                    <circle cx={point.x} cy={point.y} r="1.55" fill={item.color} stroke="#101923" stroke-width=".35">
+                    <circle cx={point.x} cy={point.y} r="0.95" fill={item.color} stroke="#101923" stroke-width=".25">
                       <title>{months[rows[index].month]} {rows[index].year} · {formatValue(point.value, item.unit)}</title>
                     </circle>
                   {/if}
@@ -161,7 +161,7 @@
           <button class:active={mapMode==='pollution'} onclick={() => mapMode='pollution'}>Pollution</button>
           <button class:active={mapMode==='temperature'} onclick={() => mapMode='temperature'}>Température locale</button>
         </div>
-        <p>{mapMode === 'pollution' ? 'Pollution spatiale issue de pollutionDensityMap (résolution 60 × 50, affichée à 120 × 100).' : 'Température locale en °C, calculée depuis les contributions thermiques des constructions et le lissage spatial.'}</p>
+        <p>{mapMode === 'pollution' ? 'Pollution spatiale : état courant de la carte du moteur (résolution 60 × 50, affichée à 120 × 100), et non moyenne annuelle.' : 'Température urbaine locale estimée à partir des contributions thermiques des constructions et du lissage spatial. Il s’agit de l’état courant de la carte thermique, actualisé avec la simulation : ni du dernier relevé météo mensuel, ni d’une moyenne annuelle.'}</p>
         <canvas bind:this={canvas} width="120" height="100"></canvas>
         <div class="map-legend">
           <span>{mapMode === 'pollution' ? 'Faible pollution' : 'Plus frais'}</span>
