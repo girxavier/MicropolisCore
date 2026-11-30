@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { calculateReferenceStartingFunds, isReferenceCityFile } from './startingBudget';
+import { calculateReferenceStartingFunds, isReferenceCityFile, REFERENCE_CITY_STARTING_TAX } from './startingBudget';
 
 describe('reference city starting budget', () => {
-  it('uses the 2% tax formula with the medium difficulty multiplier', () => {
-    // (12,000 × 50 / 120) × 2 × 1.2 = 12,000.
-    expect(calculateReferenceStartingFunds(12_000, 50)).toBe(12_000);
+  it('gives every reference city the fixed 250,000 € starting treasury', () => {
+    expect(calculateReferenceStartingFunds()).toBe(250_000);
   });
 
-  it('preserves the engine integer division before applying the tax rate', () => {
-    expect(calculateReferenceStartingFunds(1, 119)).toBe(0);
-    expect(calculateReferenceStartingFunds(1, 120)).toBe(2);
+  it('uses the agreed 5% starting tax rate', () => {
+    expect(REFERENCE_CITY_STARTING_TAX).toBe(5);
   });
 
   it('recognizes only the five reference city files, regardless of path casing', () => {
