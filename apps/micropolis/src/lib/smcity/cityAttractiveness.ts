@@ -186,11 +186,16 @@ export function calculateMonthlyCityPressureModifiers(
   const eventStress = clamp(input.urbanWellbeing.severeClimateEvents.reduce(
     (total, kind) => total + eventPenalty[kind], 0
   ), 0, 0.65);
-  const climateComfort = 1 - climateStress;
+  // Monthly weather and the long-term urban climate both belong to wellbeing.
+  // Adaptation policy improves the resident-facing climate score as well as
+  // the sector climate scores above; it must not silently bypass residential R.
+  const climateComfort = clamp(1 - climateStress + climateBonus, 0, 1);
+  const monthlyWeatherComfort = climate.residential;
   const pollutionQuality = suitability(input.urbanWellbeing.pollutionQuality, 'pollutionQuality');
   const natureCoverage = suitability(input.urbanWellbeing.natureCoverage, 'natureCoverage');
   const urbanWellbeingScore = clamp(
-    climateComfort * 0.55 + pollutionQuality * 0.25 + natureCoverage * 0.20 - eventStress,
+    climateComfort * 0.40 + monthlyWeatherComfort * 0.20 +
+    pollutionQuality * 0.22 + natureCoverage * 0.18 - eventStress,
     0, 1
   );
 
@@ -200,20 +205,29 @@ export function calculateMonthlyCityPressureModifiers(
   const progressiveTaxBurden = Math.pow(excessTax, 1.5);
   const employmentAvailability = suitability(input.residential.employmentAvailability, 'employmentAvailability');
 
-  // Each pillar is normalized to [0,1] before the equal-weight average.
-  // The tax score is independent: service quality and wellbeing each get
-  // their own full third of the residential attractiveness calculation.
+  // Convert the three equal residential pillars into signed contributions
+  // around a neutral midpoint. This makes improvements and deterioration
+  // measurable independently instead of scaling the whole neutral baseline.
   const moneyScore = 1 - progressiveTaxBurden;
   const servicesScore = clamp(
     publicServicesQuality * 0.55 + commercialServicesQuality * 0.45,
     0, 1
   );
+  const residentialBalance = weightedScore([
+    [(moneyScore - 0.5) * 2, r.money],
+    [(servicesScore - 0.5) * 2, r.services],
+    [(urbanWellbeingScore - 0.5) * 2, r.urbanWellbeing]
+  ]);
+  // Employment is a constraint on the response, not a fourth equal pillar:
+  // scarce jobs weaken both attraction and residents' ability to stay.
+  const employmentGate = 0.35 + 0.65 * employmentAvailability;
+  const unemploymentPenalty = (1 - employmentAvailability) * 0.20;
+  const residentialScore = clamp(
+    0.5 + residentialBalance * employmentGate * 0.5 - unemploymentPenalty,
+    0, 1
+  );
   const scores = {
-    residential: weightedScore([
-      [moneyScore, r.money],
-      [servicesScore, r.services],
-      [urbanWellbeingScore, r.urbanWellbeing]
-    ]) * (0.35 + 0.65 * employmentAvailability),
+    residential: residentialScore,
     commercial: weightedScore([
       [suitability(input.commercial.populationDemand, 'populationDemand'), c.population],
       [suitability(clamp(input.commercial.accessibility + mobilityBonus, 0, 1), 'commercial accessibility'), c.access],
