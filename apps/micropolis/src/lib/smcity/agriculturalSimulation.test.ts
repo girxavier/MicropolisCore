@@ -37,6 +37,31 @@ describe('Monthly agricultural simulation', () => {
     expect(result.totalAgriculturalPollutionPoints).toBe(1);
   });
 
+
+  it('carries seasonal local harvest into later months and persists the reserve', () => {
+    let scenario = createEmptyScenarioData('orleans');
+    scenario = upsertAgriculturalZone(scenario, {
+      id: '20,30', x: 20, y: 30, level: 1, monthsInStage: 0,
+      specialization: 'CER', productionMode: 'CONV'
+    });
+    scenario = updateAgriculturalMarketOrientation(scenario, 'CER', 1, 100);
+    const harvest = simulateAgriculturalMonth({
+      scenario, population: 0, foodNeedPerResidentTonnesPerMonth: 0,
+      conditionsByParcelId: { '20,30': { ...idealJuly, month: 5 } },
+      externalDemandTonnesByType: {}
+    });
+    expect(harvest.closingFoodStockTonnes).toBeGreaterThan(0);
+    const saved = persistAgriculturalMonthResult(scenario, harvest);
+    expect(saved.agriculturalFoodStockTonnes).toBeCloseTo(harvest.closingFoodStockTonnes);
+    const nextMonth = simulateAgriculturalMonth({
+      scenario: saved, population: 100, foodNeedPerResidentTonnesPerMonth: 0.001,
+      conditionsByParcelId: { '20,30': { ...idealJuly, month: 6 } },
+      externalDemandTonnesByType: {}
+    });
+    expect(nextMonth.openingFoodStockTonnes).toBeCloseTo(harvest.closingFoodStockTonnes);
+    expect(nextMonth.foodBalance.localSupplyTonnes).toBeCloseTo(harvest.closingFoodStockTonnes);
+  });
+
   it('does not silently omit a parcel with missing weather inputs', () => {
     let scenario = createEmptyScenarioData('orleans');
     scenario = upsertAgriculturalZone(scenario, {
