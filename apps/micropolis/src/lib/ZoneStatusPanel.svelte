@@ -83,6 +83,12 @@
 							<option value="CONV">Conventionnelle</option>
 						</select>
 					</label>
+                    <div class="farm-production">
+                        <span>Production du mois : <strong>{(agriculturalZone.lastMonthlyProductionTonnes ?? 0).toFixed(2)} t</strong></span>
+                        <span>Production cumulée : <strong>{(agriculturalZone.cumulativeProductionTonnes ?? 0).toFixed(2)} t</strong></span>
+                        <span>Dernière récolte : <strong>{agriculturalZone.lastProductionDate ?? 'Aucune'}</strong></span>
+                        <span>Fertilité du sol : <strong>{Math.round((agriculturalZone.soilFertility ?? 1) * 100)} %</strong></span>
+                    </div>
 				</div>
 			{/if}
 			{#if canLockZone}
@@ -121,6 +127,8 @@
 	.query-prompt span { color:#c9d8ee; }
 	.type-editor { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem 1rem; padding-top:.2rem; }
 	.type-editor strong { color:#c9f3d5; }
+    .farm-production { display:flex; flex-wrap:wrap; gap:.4rem 1rem; width:100%; color:#bcd3c0; padding:.25rem 0; border-top:1px solid rgba(255,255,255,.12); font-size:.68rem; }
+    .farm-production strong { color:#f0f5dd; }
 	.type-editor label { display:flex; align-items:center; gap:.4rem; color:#c9d8ee; }
 	.type-editor input, .type-editor select { width:auto; min-width:6.5rem; border:1px solid rgba(255,255,255,.25); border-radius:3px; padding:.2rem .3rem; background:rgba(255,255,255,.08); color:#fff; font:inherit; }
 	.zone-lock { display:flex; align-items:center; gap:.45rem; color:#c9f3d5; font-weight:600; }
