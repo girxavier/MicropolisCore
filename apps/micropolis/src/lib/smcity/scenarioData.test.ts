@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createEmptyScenarioData,
+  createRandomAgriculturalZone,
   advanceAgriculturalDevelopment,
   changeAgriculturalAssignment,
   upsertAgriculturalZone,
@@ -19,6 +20,14 @@ import {
 } from './scenarioData';
 
 describe('SmCity scenario data', () => {
+  it('randomly assigns one crop and one production mode to new game parcels', () => {
+    const first = createRandomAgriculturalZone(20, 30, () => 0);
+    expect(first).toMatchObject({ level: 1, specialization: 'MAR', productionMode: 'BIO' });
+    const last = createRandomAgriculturalZone(21, 30, () => 0.999999);
+    expect(last).toMatchObject({ level: 1, specialization: 'VIT', productionMode: 'CONV' });
+    expect(() => createRandomAgriculturalZone(20, 30, () => 1)).toThrow(RangeError);
+  });
+
   it('normalizes scenario IDs from city file names', () => {
     expect(normalizeScenarioId('/cities/Orleans.cty')).toBe('orleans');
   });
@@ -100,7 +109,7 @@ describe('SmCity scenario data', () => {
     expect(changed.productionMode).toBe('BIO');
     expect(changed.activityAgeMonths).toBe(0);
     expect(changed.lastStageRegressionAgeYears).toBe(0);
-    expect(changed.level).toBe(4);
+    expect(changed.level).toBe(1);
     expect(changed.soilFertility).toBe(0.6);
     expect(changed.soilRecoveryActive).toBe(true);
     data = advanceAgriculturalDevelopment(data);
@@ -120,6 +129,25 @@ describe('SmCity scenario data', () => {
     const unlocked = advanceAgriculturalDevelopment(updateScenarioZoneLock(locked, 20, 30, false));
     expect(unlocked.agriculturalZones['20,30'].level).toBe(3);
     expect(unlocked.agriculturalZones['20,30'].monthsInStage).toBe(0);
+  });
+
+
+  it('adds the D1/D2/D3 blocked-soil delay before the first regression', () => {
+    const cases = [
+      { level: 1 as const, extraYears: 20 },
+      { level: 2 as const, extraYears: 15 },
+      { level: 3 as const, extraYears: 10 }
+    ];
+    for (const item of cases) {
+      let data = createEmptyScenarioData('orleans');
+      data = upsertAgriculturalZone(data, {
+        id: '20,30', x: 20, y: 30, level: item.level, monthsInStage: 0,
+        specialization: 'MAR', productionMode: 'CONV', activityAgeMonths: (20 + item.extraYears) * 12 - 1
+      });
+      data = updateScenarioZoneLock(data, 20, 30, true);
+      data = advanceAgriculturalDevelopment(data);
+      expect(data.agriculturalZones['20,30'].level).toBe(item.level - 1);
+    }
   });
 
   it('records city climate indices above 100 without clamping', () => {
