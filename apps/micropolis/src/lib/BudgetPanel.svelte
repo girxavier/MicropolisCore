@@ -119,7 +119,7 @@
   <header class="budget-heading">
     <div>
       <h3>Budget municipal · {micropolisReactive.cityYear}</h3>
-      <p>Trésorerie disponible : <strong>{Math.round(micropolisReactive.totalFunds).toLocaleString('fr-FR')} $</strong></p>
+      <p>Trésorerie disponible : <strong>{Math.round(micropolisReactive.totalFunds).toLocaleString('fr-FR')} €</strong></p>
     </div>
     <span class:editable>{editable ? 'PRÉPARATION' : 'CONSULTATION'}</span>
   </header>
@@ -153,10 +153,10 @@
 
   <section class="annual-finance" aria-label="Prévision financière annuelle">
     <h4>Prévision financière annuelle · {editable ? targetYear : micropolisReactive.cityYear}</h4>
-    <div><span>Recettes fiscales estimées</span><strong>{annualFinance.taxRevenue.toLocaleString('fr-FR')} $</strong></div>
-    <div><span>Routes, police et pompiers</span><strong>−{annualFinance.serviceExpenses.toLocaleString('fr-FR')} $</strong></div>
-    <div><span>Entretien des bâtiments civiques</span><strong>−{annualFinance.civicMaintenance.toLocaleString('fr-FR')} $</strong></div>
-    <div class="annual-balance"><span>Solde annuel estimé</span><strong>{annualFinance.balance.toLocaleString('fr-FR')} $</strong></div>
+    <div><span>Recettes fiscales estimées</span><strong>{annualFinance.taxRevenue.toLocaleString('fr-FR')} €</strong></div>
+    <div><span>Routes, police et pompiers</span><strong>−{annualFinance.serviceExpenses.toLocaleString('fr-FR')} €</strong></div>
+    <div><span>Entretien des bâtiments civiques</span><strong>−{annualFinance.civicMaintenance.toLocaleString('fr-FR')} €</strong></div>
+    <div class="annual-balance"><span>Solde annuel estimé</span><strong>{annualFinance.balance.toLocaleString('fr-FR')} €</strong></div>
     <p>Recettes calculées avec la formule fiscale du moteur Micropolis et le taux sélectionné. Les dépenses de services suivent les financements choisis ; les politiques éducation, culture et loisirs sont des orientations, pas encore des prélèvements monétaires autonomes.</p>
   </section>
   <div class="budget-grid">
