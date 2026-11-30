@@ -707,7 +707,6 @@ class MicropolisReactiveCallback {
 				residential: {
 					publicServicesQuality,
 					commercialServicesQuality,
-					housingAffordability: 1 - landValue,
 					taxRate: engine.cityTax,
 					employmentAvailability
 				},
