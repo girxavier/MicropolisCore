@@ -9,7 +9,7 @@ describe('civic facility atlas allocation', () => {
       mapTileId: 53,
       mopValue: 25,
       tileSet: 1,
-      atlasTileId: 3 * 32 + 3
+      atlasTileId: 11 * 32 + 3
     });
   });
 
