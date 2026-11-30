@@ -562,6 +562,7 @@ class MicropolisReactiveCallback {
 				municipalPolicy: { ...pendingBudget.municipalPolicy }
 			};
 			syncFromEngine();
+			budgetRevision++;
 		}
 		const scenarioBeforeAdvance = scenario;
 		const advanced = advanceAgriculturalDevelopment(scenario, demandA);
