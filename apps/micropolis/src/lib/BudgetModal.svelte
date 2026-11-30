@@ -14,7 +14,7 @@
   onMount(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-      if (saved) { tax = saved.tax ?? tax; roads = saved.roads ?? roads; fire = saved.fire ?? fire; police = saved.police ?? police; }
+      if (saved) { tax = saved.tax ?? tax; roads = saved.roads ?? Math.round((engine?.roadPercent ?? 1) * 100); fire = saved.fire ?? Math.round((engine?.firePercent ?? 1) * 100); police = saved.police ?? Math.round((engine?.policePercent ?? 1) * 100); }
       else tax = engine?.cityTax ?? tax;
       autoBudget = engine?.autoBudget ?? true;
     } catch { /* use initial values */ }
@@ -24,8 +24,16 @@
     if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify({tax,roads,fire,police}));
   }
   function applyTax() { micropolisReactive.poke.setCityTax(tax); persist(); }
+  function applyFunding() {
+    if (!engine) return;
+    engine.roadPercent = Math.max(0, Math.min(1, roads / 100));
+    engine.firePercent = Math.max(0, Math.min(1, fire / 100));
+    engine.policePercent = Math.max(0, Math.min(1, police / 100));
+    persist();
+  }
   function apply() {
     applyTax();
+    applyFunding();
     micropolisReactive.poke.setAutoBudget(autoBudget);
     micropolisReactive.poke.doBudget();
   }
@@ -43,11 +51,11 @@
     </nav>
     {#if tab === 'budget'}
       <div class="budget-content">
-        <p>Trésorerie actuelle : <strong>{Math.round(micropolisReactive.totalFunds).toLocaleString('fr-FR')} $</strong>. Le taux d'impôt est transmis immédiatement au moteur. Les trois enveloppes de dépenses sont enregistrées comme objectifs de gestion ; leur effet direct sur le financement WASM reste à raccorder.</p>
+        <p>Trésorerie actuelle : <strong>{Math.round(micropolisReactive.totalFunds).toLocaleString('fr-FR')} $</strong>. Le taux d'impôt est transmis immédiatement au moteur. Les trois curseurs règlent directement les taux de financement Micropolis (0 à 100 %). Le moteur peut réduire ces taux si les recettes disponibles ne suffisent pas.</p>
         <label class="setting"><span>Impôts locaux <strong>{tax}%</strong></span><input type="range" min="0" max="20" step="1" bind:value={tax} oninput={applyTax}/></label>
-        <label class="setting"><span>Routes <strong>{roads}%</strong></span><input type="range" min="0" max="150" step="5" bind:value={roads} oninput={persist}/></label>
-        <label class="setting"><span>Pompiers <strong>{fire}%</strong></span><input type="range" min="0" max="150" step="5" bind:value={fire} oninput={persist}/></label>
-        <label class="setting"><span>Police <strong>{police}%</strong></span><input type="range" min="0" max="150" step="5" bind:value={police} oninput={persist}/></label>
+        <label class="setting"><span>Routes <strong>{roads}%</strong></span><input type="range" min="0" max="100" step="5" bind:value={roads} oninput={applyFunding}/></label>
+        <label class="setting"><span>Pompiers <strong>{fire}%</strong></span><input type="range" min="0" max="150" step="5" bind:value={fire} oninput={applyFunding}/></label>
+        <label class="setting"><span>Police <strong>{police}%</strong></span><input type="range" min="0" max="150" step="5" bind:value={police} oninput={applyFunding}/></label>
         <label class="auto"><input type="checkbox" bind:checked={autoBudget} /> Laisser le moteur gérer automatiquement les budgets</label>
         <div class="budget-facts"><span>Effet routes actuel : {engine?.roadEffect ?? '—'}</span><span>Pompiers : {engine?.fireEffect ?? '—'}</span><span>Police : {engine?.policeEffect ?? '—'}</span></div>
       </div>
