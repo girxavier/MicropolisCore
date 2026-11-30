@@ -103,6 +103,7 @@ describe('SmCity scenario data', () => {
       specialization: 'MAR', productionMode: 'CONV',
       soilFertility: 0.6, activityAgeMonths: 240, lastStageRegressionAgeYears: 20
     });
+    data = updateScenarioZoneLock(data, 20, 30, true);
     data = changeAgriculturalAssignment(data, 20, 30, 'ELE', 'BIO');
     const changed = data.agriculturalZones['20,30'];
     expect(changed.specialization).toBe('ELE');
@@ -112,6 +113,7 @@ describe('SmCity scenario data', () => {
     expect(changed.level).toBe(1);
     expect(changed.soilFertility).toBe(0.6);
     expect(changed.soilRecoveryActive).toBe(true);
+    expect(getScenarioZoneLock(data, 20, 30)).toBe(true);
     data = advanceAgriculturalDevelopment(data);
     expect(data.agriculturalZones['20,30'].soilFertility).toBeCloseTo(0.61);
   });
@@ -147,6 +149,20 @@ describe('SmCity scenario data', () => {
       data = updateScenarioZoneLock(data, 20, 30, true);
       data = advanceAgriculturalDevelopment(data);
       expect(data.agriculturalZones['20,30'].level).toBe(item.level - 1);
+    }
+  });
+
+
+  it('does not delay soil exhaustion or regression at blocked D4/D5', () => {
+    for (const level of [4, 5] as const) {
+      let data = createEmptyScenarioData('orleans');
+      data = upsertAgriculturalZone(data, {
+        id: '20,30', x: 20, y: 30, level, monthsInStage: 0,
+        specialization: 'MAR', productionMode: 'CONV', activityAgeMonths: 239
+      });
+      data = updateScenarioZoneLock(data, 20, 30, true);
+      data = advanceAgriculturalDevelopment(data);
+      expect(data.agriculturalZones['20,30'].level).toBe(level - 1);
     }
   });
 
