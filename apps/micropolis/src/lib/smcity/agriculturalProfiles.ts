@@ -70,7 +70,7 @@ export const AGRICULTURAL_POLLUTION_POINTS: Record<
   },
   ELE: {
     BIO:  { 0: 35, 1: 45, 2: 55, 3: 65, 4: 75, 5: 85 },
-    CONV: { 0: 70, 1: 80, 2: 90, 3: 100, 4: 120, 5: 140 }
+    CONV: { 0: 70, 1: 80, 2: 95, 3: 110, 4: 120, 5: 140 }
   }
 };
 
