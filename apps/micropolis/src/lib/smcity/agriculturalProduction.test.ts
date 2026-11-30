@@ -89,6 +89,31 @@ describe('Agricultural production profiles', () => {
     expect(atThreshold.monthlySoilBalance).toBeLessThan(0);
   });
 
+
+  it('delays soil depletion for blocked D1, D2 and D3 by the agreed additional years', () => {
+    const delays = [{ level: 1 as const, years: 20 }, { level: 2 as const, years: 15 }, { level: 3 as const, years: 10 }];
+    for (const item of delays) {
+      const thresholdMonths = (10 + item.years) * 12;
+      const before = calculateAgriculturalYield({
+        ...ideal, developmentLevel: item.level, productionMode: 'CONV', developmentLocked: true,
+        activityAgeMonths: thresholdMonths - 1
+      });
+      const at = calculateAgriculturalYield({
+        ...ideal, developmentLevel: item.level, productionMode: 'CONV', developmentLocked: true,
+        activityAgeMonths: thresholdMonths
+      });
+      expect(before.monthlySoilBalance).toBe(0);
+      expect(at.monthlySoilBalance).toBeLessThan(0);
+    }
+  });
+
+  it('does not grant a soil-delay bonus to blocked D4 or D5', () => {
+    const d4 = calculateAgriculturalYield({ ...ideal, developmentLevel: 4, productionMode: 'CONV', developmentLocked: true, activityAgeMonths: 120 });
+    const d5 = calculateAgriculturalYield({ ...ideal, developmentLevel: 5, productionMode: 'CONV', developmentLocked: true, activityAgeMonths: 120 });
+    expect(d4.monthlySoilBalance).toBeLessThan(0);
+    expect(d5.monthlySoilBalance).toBeLessThan(0);
+  });
+
   it('recovers soil after a crop assignment change', () => {
     const result = calculateAgriculturalYield({
       ...ideal, productionMode: 'CONV', activityAgeMonths: 200, soilRecoveryActive: true
