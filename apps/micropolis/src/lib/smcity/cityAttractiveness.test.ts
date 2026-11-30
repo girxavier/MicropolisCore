@@ -66,6 +66,21 @@ describe('monthly city attractiveness', () => {
     expect(second.commercial).toBeLessThanOrEqual(300);
   });
 
+  it('lets the annual political choices alter sector attractiveness', () => {
+    const balanced = calculateMonthlyCityPressureModifiers(favourable);
+    const policyDriven = calculateMonthlyCityPressureModifiers({
+      ...favourable,
+      policy: {
+        housing: 'affordable', economy: 'local', climate: 'adaptation',
+        agriculture: 'agroecology', mobility: 'public'
+      }
+    });
+    expect(policyDriven.residential).toBeGreaterThan(balanced.residential);
+    expect(policyDriven.commercial).toBeGreaterThan(balanced.commercial);
+    expect(policyDriven.industrial).toBeGreaterThan(balanced.industrial);
+    expect(policyDriven.agricultural).toBeGreaterThan(balanced.agricultural);
+  });
+
   it('adds modifiers to the native pressures without exceeding Micropolis bounds', () => {
     const values = applyMonthlyCityPressureModifiers(
       { residential: 1450, commercial: -1490, industrial: 0, agricultural: 0 },
