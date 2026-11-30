@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, resolveDirectBuildingCenterTile, toolFootprintAtCenter } from './gameTools';
+import { agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, civicFacilityToolForType, civicFacilityTypeForTool, resolveDirectBuildingCenterTile, toolFootprintAtCenter } from './gameTools';
 
 describe('toolFootprintAtCenter', () => {
 	it('1×1 tools sit on the hovered tile', () => {
@@ -64,5 +64,19 @@ describe('agricultural placement tools', () => {
 		expect(agriculturalProductionModeForTool('agriculture-ele-bio-d3')).toBe('BIO');
 		expect(agriculturalSpecializationForTool('agriculture-vit-conv-d5')).toBe('VIT');
 		expect(agriculturalProductionModeForTool('agriculture-vit-conv-d5')).toBe('CONV');
+	});
+});
+
+describe('civic facility construction tools', () => {
+	it('maps stable civic construction IDs to selectable 3×3 tools', () => {
+		const tool = civicFacilityToolForType('CIV.THIRD_PLACE');
+		expect(tool).toBe('civic-third-place');
+		expect(civicFacilityTypeForTool(tool!)).toBe('CIV.THIRD_PLACE');
+		expect(toolFootprintAtCenter(40, 50, tool!)).toEqual({ x: 39, y: 49, w: 3, h: 3 });
+	});
+
+	it('rejects unknown civic facility IDs', () => {
+		expect(civicFacilityToolForType('CIV.UNKNOWN')).toBeNull();
+		expect(civicFacilityTypeForTool('civic-unknown')).toBeNull();
 	});
 });
