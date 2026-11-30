@@ -1,6 +1,7 @@
-import type { AgriculturalDevelopmentLevel, AgriculturalSpecializationId } from './scenarioData';
+import type { AgriculturalDevelopmentLevel } from './scenarioData';
 import {
   AGRICULTURAL_CROP_PROFILES,
+  type AgriculturalFarmType,
   AGRICULTURAL_LIFECYCLE_RULES,
   AGRICULTURAL_POLLUTION_POINTS,
   AGRICULTURAL_STAGE_SOIL_INTENSITY,
@@ -9,7 +10,7 @@ import {
 } from './agriculturalProfiles';
 
 export interface AgriculturalYieldInputs {
-  specialization: AgriculturalSpecializationId;
+  specialization: AgriculturalFarmType;
   developmentLevel: AgriculturalDevelopmentLevel;
   productionMode: AgriculturalProductionMode;
   /** Calendar month: January = 0, December = 11. */
