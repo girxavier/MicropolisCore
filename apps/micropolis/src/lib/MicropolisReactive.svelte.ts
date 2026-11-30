@@ -104,7 +104,7 @@ let localClimateTemperatures: Float32Array | null = null;
 let zoneLockRevision = $state(0);
 let demandA = $state(0);
 let latestAgriculturalMonth = $state<MonthlyAgriculturalSimulation | null>(null);
-let monthlyCityHistory = $state<Array<{ key: string; year: number; month: number; rPressure: number; cPressure: number; iPressure: number; aPressure: number; rActivity: number; cActivity: number; iActivity: number; population: number; pollution: number; treasury: number; temperature: number | null; climateIndex: number | null; sunshine: number | null; localProductionTonnes: number; importsTonnes: number }>>([]);
+let monthlyCityHistory = $state<Array<{ key: string; year: number; month: number; rPressure: number; cPressure: number; iPressure: number; aPressure: number; rActivity: number; cActivity: number; iActivity: number; population: number; pollution: number; treasury: number; temperature: number | null; climateIndex: number | null; sunshine: number | null; localProductionTonnes: number; importsTonnes: number; productionMAR: number; productionELE: number; productionCER: number; productionVIT: number; harvestDate: string | null }>>([]);
 let statisticsModalRequested = $state(false);
 const MONTHLY_HISTORY_PREFIX = 'smcity:monthly-history:v1:';
 function cityHistoryKey(id: string): string {
@@ -502,7 +502,7 @@ class MicropolisReactiveCallback {
 			scenario = { ...scenario, agriculturalMarketOrientations: orientations };
 			const population = Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20);
 			const conditionsByParcelId = Object.fromEntries(Object.entries(scenario.agriculturalZones).map(([id]) => [id, {
-				month: Math.max(0, Math.min(11, month)), rainfallMm: monthlyRainfallMm,
+				month: Math.max(0, Math.min(11, month)), year, rainfallMm: monthlyRainfallMm,
 				sunshineHours: monthlySunshineHours, minimumTemperatureC: climateReady ? temperatureMin : forecast.tmin,
 				maximumTemperatureC: climateReady ? temperatureMax : forecast.tmax
 			}]));
@@ -529,7 +529,12 @@ class MicropolisReactiveCallback {
 			temperature: current?.climateReady ? current.temperatureMean : null,
 			climateIndex: cityClimateIndex, sunshine: forecast ? monthlySunshineHours : null,
 			localProductionTonnes: agriculturalResult?.foodBalance.localProductionTonnes ?? 0,
-			importsTonnes: agriculturalResult?.foodBalance.importsRequiredTonnes ?? 0
+			importsTonnes: agriculturalResult?.foodBalance.importsRequiredTonnes ?? 0,
+			productionMAR: agriculturalResult?.productionTonnesByType.MAR ?? 0,
+			productionELE: agriculturalResult?.productionTonnesByType.ELE ?? 0,
+			productionCER: agriculturalResult?.productionTonnesByType.CER ?? 0,
+			productionVIT: agriculturalResult?.productionTonnesByType.VIT ?? 0,
+			harvestDate: agriculturalResult?.harvestDate ?? null
 		};
 		monthlyCityHistory = [...monthlyCityHistory.filter(item => item.key !== key), row].slice(-12);
 		if (typeof localStorage !== 'undefined') localStorage.setItem(cityHistoryKey(scenarioId), JSON.stringify(monthlyCityHistory));
