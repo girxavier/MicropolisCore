@@ -38,7 +38,6 @@ export interface CityAttractivenessInputs {
     publicServicesQuality: number;
     /** Availability and supply quality of shops and everyday services, including food. */
     commercialServicesQuality: number;
-    housingAffordability: number;
     /** Current local tax rate in percentage points (0..20). */
     taxRate: number;
     /** Share of the resident workforce for which the city has a job, 0..1. */
@@ -155,7 +154,6 @@ export function calculateMonthlyCityPressureModifiers(
     industrial: clamp(baseClimate.industrial + climateBonus, 0, 1),
     agricultural: clamp(baseClimate.agricultural + climateBonus, 0, 1)
   };
-  const housingBonus = policy.housing === 'affordable' ? 0.12 : policy.housing === 'market' ? -0.08 : 0;
   const localEconomyBonus = policy.economy === 'local' ? 0.12 : 0;
   const exportEconomyBonus = policy.economy === 'export' ? 0.12 : 0;
   const mobilityBonus = policy.mobility === 'public' ? 0.12 : policy.mobility === 'road' ? 0.07 : 0;
@@ -165,9 +163,9 @@ export function calculateMonthlyCityPressureModifiers(
   const i = CITY_ATTRACTIVENESS_RULES.industrialWeights;
   const a = CITY_ATTRACTIVENESS_RULES.agriculturalWeights;
 
-  // A tax rate is not judged in isolation. Five percent is the neutral
+  // The money pillar measures taxation alone. Five percent is the neutral
   // reference point; above it, the burden grows progressively rather than
-  // linearly. Good public and commercial services offset that burden.
+  // linearly. Service quality is assessed separately in its own equal pillar.
   if (!Number.isFinite(input.residential.taxRate) || input.residential.taxRate < 0 || input.residential.taxRate > 20) {
     throw new RangeError('taxRate must be between 0 and 20');
   }
@@ -207,7 +205,7 @@ export function calculateMonthlyCityPressureModifiers(
   // service value residents receive; service quality and wellbeing remain
   // independent pillars so neither can be hidden inside the fiscal formula.
   const housingQuality = suitability(clamp(input.residential.housingAffordability + housingBonus, 0, 1), 'housingAffordability');
-  const moneyScore = clamp(0.5 + (housingQuality - 0.5) * 0.25 + (0.5 - progressiveTaxBurden) * 0.75, 0, 1);
+  const moneyScore = 1 - progressiveTaxBurden;
   const servicesScore = clamp(
     publicServicesQuality * 0.55 + commercialServicesQuality * 0.45,
     0, 1
