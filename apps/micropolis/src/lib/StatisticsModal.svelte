@@ -142,7 +142,7 @@
                 <polyline points={linePoints(item)} fill="none" stroke={item.color} stroke-width="1.1" vector-effect="non-scaling-stroke"/>
                 {#each chartPoints(item) as point, index}
                   {#if point}
-                    <circle cx={point.x} cy={point.y} r="0.95" fill={item.color} stroke="#101923" stroke-width=".25"
+                    <circle role="img" cx={point.x} cy={point.y} r="0.95" fill={item.color} stroke="#101923" stroke-width=".25"
                       aria-label={`${months[rows[index].month]} ${rows[index].year} · ${formatValue(point.value, item.unit)}`}
                       onmouseenter={(event) => {
                         const svgRect = (event.currentTarget as SVGCircleElement).ownerSVGElement?.getBoundingClientRect();
