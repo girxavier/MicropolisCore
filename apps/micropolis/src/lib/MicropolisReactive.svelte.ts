@@ -662,10 +662,26 @@ class MicropolisReactiveCallback {
 
 	updateDemand(_micropolis: Micropolis | null, _callbackVal: unknown, r: number, c: number, i: number): void {
 		const engine = attachedSimulator?.micropolis;
-		if (engine) cityPop = engine.cityPop;
-		demandR = r;
-		demandC = c;
-		demandI = i;
+		if (engine) {
+			cityPop = engine.cityPop;
+			const adjusted = applyMonthlyCityPressureModifiers({
+				residential: r - appliedPressureModifiers.residential,
+				commercial: c - appliedPressureModifiers.commercial,
+				industrial: i - appliedPressureModifiers.industrial,
+				agricultural: demandA - appliedPressureModifiers.agricultural
+			}, monthlyPressureModifiers);
+			engine.resValve = adjusted.residentialPressure;
+			engine.comValve = adjusted.commercialPressure;
+			engine.indValve = adjusted.industrialPressure;
+			appliedPressureModifiers = { ...monthlyPressureModifiers };
+			demandR = adjusted.residentialPressure;
+			demandC = adjusted.commercialPressure;
+			demandI = adjusted.industrialPressure;
+		} else {
+			demandR = r;
+			demandC = c;
+			demandI = i;
+		}
 	}
 
 	updateEvaluation(_micropolis: Micropolis | null, _callbackVal: unknown): void {
