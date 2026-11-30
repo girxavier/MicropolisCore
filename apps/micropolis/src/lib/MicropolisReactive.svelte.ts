@@ -571,6 +571,7 @@ class MicropolisReactiveCallback {
 			const monthlyMinimum = climateReady ? temperatureMin : Math.min(...forecastWeeks.map(week => week.tmin));
 			const monthlyMaximum = climateReady ? temperatureMax : Math.max(...forecastWeeks.map(week => week.tmax));
 			const pressureInputs: CityAttractivenessInputs = {
+				policy: scenario.municipalPolicy,
 				climate: {
 					minimumTemperatureC: monthlyMinimum,
 					maximumTemperatureC: monthlyMaximum,
