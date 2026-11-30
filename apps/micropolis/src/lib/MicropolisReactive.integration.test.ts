@@ -25,6 +25,7 @@ describe('micropolisReactive bridge', () => {
 			micropolisengine: engine,
 			mapData: mm?.mapData ?? null,
 			mopData: mm?.mopData ?? null,
+			setPaused: () => {},
 			syncMapViews: () => {
 				const views = createMapMopViews(engine, micropolis);
 				simulatorLike.mapData = views?.mapData ?? null;
