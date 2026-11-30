@@ -24,8 +24,8 @@
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
   import { toolState } from '$lib/ToolState.svelte';
   import { editorModeState } from '$lib/EditorMode.svelte';
-  import { resolveEditingTool, resolveDirectBuildingCenterTile, agriculturalLevelForTool, agriculturalProductionModeForTool, toolCursor, TOOL_BY_SHORTCUT } from '$lib/gameTools';
-  import { loadScenarioData, removeAgriculturalZone, saveScenarioData, upsertAgriculturalZone } from '$lib/smcity/scenarioData';
+  import { resolveEditingTool, resolveDirectBuildingCenterTile, agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, toolCursor, TOOL_BY_SHORTCUT } from '$lib/gameTools';
+  import { createRandomAgriculturalZone, loadScenarioData, removeAgriculturalZone, saveScenarioData, upsertAgriculturalZone } from '$lib/smcity/scenarioData';
   import {
     syncViewportScreenScale,
     panToKeepWorldAtScreen,
@@ -572,6 +572,7 @@
     const fundsBefore = micropolis.totalFunds;
     const agriculturalLevel = agriculturalLevelForTool(toolState.activeToolId);
     const agriculturalProductionMode = agriculturalProductionModeForTool(toolState.activeToolId);
+    const agriculturalSpecialization = agriculturalSpecializationForTool(toolState.activeToolId);
     const agriculturalScenarioId = micropolisReactive.cityFileName || micropolisReactive.cityName || 'default';
     const agriculturalDataBefore = loadScenarioData(agriculturalScenarioId);
     const directBuildingCenter = editorModeState.active
@@ -653,11 +654,18 @@
           for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) {
             micropolisReactive.poke.setTile(left + dx, top + dy, eng.Tiles.DIRT.value);
           }
-          const data = upsertAgriculturalZone(agriculturalDataBefore!, {
-            id: `${tileX},${tileY}`, x: tileX, y: tileY,
-            level: agriculturalLevel, monthsInStage: 0,
-            specialization: 'MAR', productionMode: agriculturalProductionMode ?? 'BIO'
-          });
+          // In normal game mode the player only chooses Agriculture: crop and
+          // BIO/conventional mode are assigned once at random for this parcel.
+          // In editor mode the selected direct-placement tool supplies every field.
+          const newParcel = editorModeState.active
+            ? {
+                id: `${tileX},${tileY}`, x: tileX, y: tileY,
+                level: agriculturalLevel, monthsInStage: 0,
+                specialization: agriculturalSpecialization ?? 'MAR',
+                productionMode: agriculturalProductionMode ?? 'BIO'
+              }
+            : createRandomAgriculturalZone(tileX, tileY);
+          const data = upsertAgriculturalZone(agriculturalDataBefore!, newParcel);
           saveScenarioData(data);
           if (cost > 0) micropolisReactive.poke.setFunds(micropolis.totalFunds - cost);
           micropolisReactive.poke.updateMaps();
