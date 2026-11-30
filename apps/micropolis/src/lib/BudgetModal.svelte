@@ -23,6 +23,15 @@
     } catch { /* use initial values */ }
     loaded = true;
   });
+  $effect(() => {
+    if (open && engine) {
+      tax = engine.cityTax;
+      roads = Math.round(engine.roadPercent * 100);
+      fire = Math.round(engine.firePercent * 100);
+      police = Math.round(engine.policePercent * 100);
+      autoBudget = engine.autoBudget;
+    }
+  });
   function persist() {
     if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify({tax,roads,fire,police}));
   }
