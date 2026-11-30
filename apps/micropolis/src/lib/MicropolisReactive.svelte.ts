@@ -678,6 +678,7 @@ class MicropolisReactiveCallback {
 			demandR = adjusted.residentialPressure;
 			demandC = adjusted.commercialPressure;
 			demandI = adjusted.industrialPressure;
+			demandA = adjusted.agriculturalPressure;
 		} else {
 			demandR = r;
 			demandC = c;
