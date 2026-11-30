@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyScenarioData, upsertAgriculturalZone, updateAgriculturalMarketOrientation } from './scenarioData';
-import { simulateAgriculturalMonth } from './agriculturalSimulation';
+import { persistAgriculturalMonthResult, simulateAgriculturalMonth } from './agriculturalSimulation';
 
 const idealJuly = {
   month: 6,
