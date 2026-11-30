@@ -6,6 +6,7 @@
     "outDir": "dist",
     "rootDir": "src",
     "strict": true,
+    "skipLibCheck": true,
     "declaration": true,
     "sourceMap": true,
     "lib": ["ES2020", "DOM"],
