@@ -184,6 +184,14 @@ export const GAME_TOOL_GROUPS: ToolGroup[] = [
 	},
 ];
 
+/** Map a civic construction ID to its palette tool ID for message actions. */
+export function civicFacilityToolForType(typeId: string): CivicFacilityToolId | null {
+	const facility = civicFacilityCatalog.find((item) => item.id === typeId);
+	return facility
+		? `civic-${facility.id.slice(4).toLowerCase().replace(/_/g, '-')}`
+		: null;
+}
+
 /** Map a civic palette entry back to its stable scenario construction ID. */
 export function civicFacilityTypeForTool(id: string): string | null {
 	return civicFacilityCatalog.find((facility) =>
