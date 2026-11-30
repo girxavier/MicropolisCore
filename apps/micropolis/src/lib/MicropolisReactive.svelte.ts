@@ -68,7 +68,6 @@ let messageY = $state(0);
 let messagePicture = $state(false);
 let messageImportant = $state(false);
 
-let annualBudgetNoticeYear = $state<number | null>(null);
 
 export type MicropolisZoneStatus =
 	| { visible: false }
@@ -493,7 +492,6 @@ class MicropolisReactiveCallback {
 		let scenario = loadScenarioData(scenarioId);
 		// December carries a highlighted, actionable announcement in the message
 		// strip. It opens the permanent Budget tab without interrupting simulation.
-		annualBudgetNoticeYear = month === 11 ? year : null;
 		// A December vote is only a pending decision. It is committed at the
 		// first date callback of its effective year (January), never in December.
 		const pendingBudget = scenario.pendingAnnualBudget;
@@ -1231,7 +1229,7 @@ export const micropolisReactive = {
 	get monthlyCityHistory() { void historyRevision; return monthlyCityHistory; },
 	get statisticsModalRequested() { return statisticsModalRequested; },
 	get statisticsInitialTab() { return statisticsInitialTab; },
-	get annualBudgetNoticeYear() { return annualBudgetNoticeYear; },
+	get annualBudgetNoticeYear() { return cityMonth === 11 ? cityYear : null; },
 	openStatistics(view: 'statistics' | 'cartography' | 'budget' = 'statistics'): void { statisticsInitialTab = view; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
 	openAnnualBudget(): void { statisticsInitialTab = 'budget'; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
 	refreshBudgetPanel(): void { budgetRevision++; },
