@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveDirectBuildingCenterTile, toolFootprintAtCenter } from './gameTools';
+import { agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, resolveDirectBuildingCenterTile, toolFootprintAtCenter } from './gameTools';
 
 describe('toolFootprintAtCenter', () => {
 	it('1×1 tools sit on the hovered tile', () => {
@@ -47,5 +47,22 @@ describe('direct building variants', () => {
 	it('accounts for the industrial tile family centre offset', () => {
 		expect(resolveDirectBuildingCenterTile(module, 'ind-building-1')).toBe(661);
 		expect(resolveDirectBuildingCenterTile(module, 'ind-building-4')).toBe(688);
+	});
+});
+
+describe('agricultural placement tools', () => {
+	it('uses a single generic D1 tool in game mode', () => {
+		expect(agriculturalLevelForTool('agriculture')).toBe(1);
+		expect(agriculturalSpecializationForTool('agriculture')).toBeNull();
+		expect(agriculturalProductionModeForTool('agriculture')).toBeNull();
+		expect(toolFootprintAtCenter(10, 20, 'agriculture')).toEqual({ x: 9, y: 19, w: 3, h: 3 });
+	});
+
+	it('encodes all four crops and both modes for exact editor placement', () => {
+		expect(agriculturalLevelForTool('agriculture-ele-bio-d3')).toBe(3);
+		expect(agriculturalSpecializationForTool('agriculture-ele-bio-d3')).toBe('ELE');
+		expect(agriculturalProductionModeForTool('agriculture-ele-bio-d3')).toBe('BIO');
+		expect(agriculturalSpecializationForTool('agriculture-vit-conv-d5')).toBe('VIT');
+		expect(agriculturalProductionModeForTool('agriculture-vit-conv-d5')).toBe('CONV');
 	});
 });
