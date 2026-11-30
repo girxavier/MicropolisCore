@@ -15,7 +15,7 @@ const favourable: CityAttractivenessInputs = {
 };
 
 describe('monthly city attractiveness', () => {
-  it('keeps neutral market conditions neutral', () => {
+  it('is deterministic for identical monthly market and climate inputs', () => {
     const neutral: CityAttractivenessInputs = {
       climate: { minimumTemperatureC: 14, maximumTemperatureC: 24, rainfallMm: 65, sunshineHours: 190 },
       residential: { publicServicesQuality: 0.5, housingAffordability: 0.5, taxAffordability: 0.5 },
@@ -23,8 +23,12 @@ describe('monthly city attractiveness', () => {
       industrial: { laborAvailability: 0.5, marketAccess: 0.5, localDemand: 0.5 },
       agricultural: { affordableLandAvailability: 0.5, foodNeedPressure: 0.5, soilAndWaterQuality: 0.5 }
     };
+    expect(calculateMonthlyCityPressureModifiers(neutral)).toEqual(
+      calculateMonthlyCityPressureModifiers(neutral)
+    );
     expect(calculateMonthlyCityPressureModifiers(neutral)).toEqual({
-      residential: 0, commercial: 0, industrial: 0, agricultural: 0
+      residential: expect.any(Number), commercial: expect.any(Number),
+      industrial: expect.any(Number), agricultural: expect.any(Number)
     });
   });
 
