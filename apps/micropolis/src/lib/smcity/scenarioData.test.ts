@@ -19,7 +19,8 @@ import {
   getAgriculturalMarketLocalShare,
   updateAgriculturalMarketOrientation,
   updateMunicipalBudgetPolicy,
-  updateMunicipalPolicy
+  updateMunicipalPolicy,
+  scheduleAnnualBudget
 } from './scenarioData';
 
 describe('SmCity scenario data', () => {
@@ -75,6 +76,27 @@ describe('SmCity scenario data', () => {
     expect(() => updateMunicipalPolicy(initial, {
       housing: 'invalid' as never, economy: 'local', climate: 'adaptation',
       agriculture: 'agroecology', mobility: 'public'
+    })).toThrow(RangeError);
+  });
+
+  it('stages the December budget vote without changing active policies before January', () => {
+    const initial = createEmptyScenarioData('orleans');
+    const pending = scheduleAnnualBudget(initial, {
+      effectiveYear: 2027, tax: 9, roads: 80, fire: 75, police: 90,
+      education: 40, culture: 30, leisure: 25,
+      municipalPolicy: {
+        housing: 'affordable', economy: 'local', climate: 'adaptation',
+        agriculture: 'agroecology', mobility: 'public'
+      }
+    });
+    expect(pending.pendingAnnualBudget?.effectiveYear).toBe(2027);
+    expect(pending.pendingAnnualBudget?.tax).toBe(9);
+    expect(pending.municipalPolicy).toEqual(initial.municipalPolicy);
+    expect(pending.municipalBudgetPolicy).toEqual(initial.municipalBudgetPolicy);
+    expect(() => scheduleAnnualBudget(initial, {
+      effectiveYear: 2027, tax: 25, roads: 80, fire: 75, police: 90,
+      education: 40, culture: 30, leisure: 25,
+      municipalPolicy: initial.municipalPolicy!
     })).toThrow(RangeError);
   });
 
