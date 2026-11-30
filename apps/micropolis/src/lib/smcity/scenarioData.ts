@@ -174,14 +174,12 @@ export function updateScenarioTypeProperty(
 
 /** Store the annual policy questionnaire choices with the city scenario. */
 export function updateMunicipalPolicy(data: ScenarioData, policy: MunicipalPolicy): ScenarioData {
-  const valid = {
-    housing: ['affordable', 'balanced', 'market'],
-    economy: ['local', 'balanced', 'export'],
-    climate: ['adaptation', 'balanced', 'growth'],
-    agriculture: ['agroecology', 'balanced', 'intensive'],
-    mobility: ['public', 'balanced', 'road']
-  } as const;
-  if (!Object.entries(valid).every(([key, choices]) => choices.includes(policy[key as keyof MunicipalPolicy] as never))) {
+  const valid = (value: string, choices: readonly string[]) => choices.includes(value);
+  if (!valid(policy.housing, ['affordable', 'balanced', 'market']) ||
+      !valid(policy.economy, ['local', 'balanced', 'export']) ||
+      !valid(policy.climate, ['adaptation', 'balanced', 'growth']) ||
+      !valid(policy.agriculture, ['agroecology', 'balanced', 'intensive']) ||
+      !valid(policy.mobility, ['public', 'balanced', 'road'])) {
     throw new RangeError('Invalid municipal policy choice');
   }
   return { ...data, updatedAt: new Date().toISOString(), municipalPolicy: { ...policy } };
