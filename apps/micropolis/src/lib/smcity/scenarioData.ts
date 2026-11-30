@@ -25,7 +25,7 @@ export interface AgriculturalZone {
   soilRecoveryActive?: boolean;
   /** Physical harvest produced during the most recent simulated month, in tonnes. */
   lastMonthlyProductionTonnes?: number;
-  /** Cumulative physical production since this parcel was created or reassigned. */
+  /** Cumulative physical production since this parcel was created. */
   cumulativeProductionTonnes?: number;
   /** Calendar month of the most recent non-zero harvest, formatted YYYY-MM. */
   lastProductionDate?: string;
