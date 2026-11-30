@@ -68,7 +68,7 @@ let messageY = $state(0);
 let messagePicture = $state(false);
 let messageImportant = $state(false);
 
-let budgetModalRequested = $state(false);
+let annualBudgetNoticeYear = $state<number | null>(null);
 
 export type MicropolisZoneStatus =
 	| { visible: false }
@@ -122,7 +122,7 @@ function loadCityHistory(id: string) {
 	} catch { return []; }
 }
 
-let statisticsInitialTab = $state<'statistics' | 'cartography'>('statistics');
+let statisticsInitialTab = $state<'statistics' | 'cartography' | 'budget'>('statistics');
 
 function syncFromEngine(): void {
 	const m = attachedSimulator?.micropolis;
@@ -410,9 +410,8 @@ class MicropolisReactiveCallback {
 	}
 
 	showBudgetAndWait(_micropolis: Micropolis | null, _callbackVal: unknown): void {
-		budgetModalRequested = true;
-		attachedSimulator?.setPaused(true);
-		budgetRevision++;
+		// The blocking annual-budget modal has been replaced by the permanent
+		// Budget tab. Never pause the game from this legacy callback.
 	}
 
 	showZoneStatus(
@@ -492,16 +491,9 @@ class MicropolisReactiveCallback {
 		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
 		const engine = attachedSimulator?.micropolis;
 		let scenario = loadScenarioData(scenarioId);
-		// The native engine normally requests the annual budget from collectTax().
-		// Keep a date-driven UI fallback as well: some city states do not reach that
-		// callback reliably, but the council must still meet once every December.
-		// A saved pending vote prevents the December prompt from reopening.
-		if (month === 11 && engine && !scenario.pendingAnnualBudget && !budgetModalRequested
-			&& (engine.resPop + engine.comPop + engine.indPop) > 0) {
-			budgetModalRequested = true;
-			attachedSimulator?.setPaused(true);
-			budgetRevision++;
-		}
+		// December carries a highlighted, actionable announcement in the message
+		// strip. It opens the permanent Budget tab without interrupting simulation.
+		annualBudgetNoticeYear = month === 11 ? year : null;
 		// A December vote is only a pending decision. It is committed at the
 		// first date callback of its effective year (January), never in December.
 		const pendingBudget = scenario.pendingAnnualBudget;
@@ -819,7 +811,6 @@ export interface MicropolisReactiveSnapshot {
 	messageY: number;
 	messagePicture: boolean;
 	messageImportant: boolean;
-	budgetModalRequested: boolean;
 	zoneStatus: MicropolisZoneStatus;
 	cityPop: number;
 	cityScore: number;
@@ -1206,13 +1197,6 @@ export const micropolisReactive = {
 	voteAnnualBudget(): void {
 		// The engine's current budget remains untouched. The approved proposal
 		// is stored in scenario data and applied by updateDate in January.
-		budgetModalRequested = false;
-		attachedSimulator?.setPaused(false);
-	},
-	clearBudgetModalRequest(): void {
-		budgetModalRequested = false;
-	},
-
 	clearZoneStatus(): void {
 		zoneStatus = { visible: false };
 	},
@@ -1250,8 +1234,11 @@ export const micropolisReactive = {
 	get monthlyCityHistory() { void historyRevision; return monthlyCityHistory; },
 	get statisticsModalRequested() { return statisticsModalRequested; },
 	get statisticsInitialTab() { return statisticsInitialTab; },
-	openStatistics(view: 'statistics' | 'cartography' = 'statistics'): void { statisticsInitialTab = view; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
-	closeStatistics(): void { statisticsModalRequested = false; if (!budgetModalRequested) attachedSimulator?.setPaused(false); },
+	get annualBudgetNoticeYear() { return annualBudgetNoticeYear; },
+	openStatistics(view: 'statistics' | 'cartography' | 'budget' = 'statistics'): void { statisticsInitialTab = view; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
+	openAnnualBudget(): void { this.openStatistics('budget'); },
+	refreshBudgetPanel(): void { budgetRevision++; },
+	closeStatistics(): void { statisticsModalRequested = false; attachedSimulator?.setPaused(false); },
 	get gameLevel() {
 		return gameLevel;
 	},
@@ -1302,9 +1289,6 @@ export const micropolisReactive = {
 	},
 	get messageImportant() {
 		return messageImportant;
-	},
-	get budgetModalRequested() {
-		return budgetModalRequested;
 	},
 	get zoneStatus() {
 		return zoneStatus;
@@ -1375,7 +1359,6 @@ export const micropolisReactive = {
 			messageY,
 			messagePicture,
 			messageImportant,
-			budgetModalRequested,
 			zoneStatus,
 			cityPop,
 			cityScore,
