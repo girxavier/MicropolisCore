@@ -1,6 +1,6 @@
 <script lang="ts">
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
-  import { loadScenarioData, saveScenarioData, updateMunicipalBudgetPolicy } from '$lib/smcity/scenarioData';
+  import { loadScenarioData, saveScenarioData, updateMunicipalBudgetPolicy, updateMunicipalPolicy } from '$lib/smcity/scenarioData';
 
   let tab = $state<'budget'|'statistics'|'cartography'>('budget');
   let tax = $state(7);
@@ -10,6 +10,11 @@
   let education = $state(15);
   let culture = $state(15);
   let leisure = $state(15);
+  let housingPolicy = $state<'affordable'|'balanced'|'market'>('balanced');
+  let economyPolicy = $state<'local'|'balanced'|'export'>('balanced');
+  let climatePolicy = $state<'adaptation'|'balanced'|'growth'>('balanced');
+  let agriculturePolicy = $state<'agroecology'|'balanced'|'intensive'>('balanced');
+  let mobilityPolicy = $state<'public'|'balanced'|'road'>('balanced');
   const STORAGE_PREFIX = 'smcity:annual-budget:v2:';
   const open = $derived(micropolisReactive.budgetModalRequested);
   const engine = $derived(micropolisReactive.attachedSimulator?.micropolis);
@@ -32,6 +37,11 @@
     education = scenario.municipalBudgetPolicy?.education ?? saved.education ?? 15;
     culture = scenario.municipalBudgetPolicy?.culture ?? saved.culture ?? 15;
     leisure = scenario.municipalBudgetPolicy?.leisure ?? saved.leisure ?? 15;
+    housingPolicy = scenario.municipalPolicy?.housing ?? 'balanced';
+    economyPolicy = scenario.municipalPolicy?.economy ?? 'balanced';
+    climatePolicy = scenario.municipalPolicy?.climate ?? 'balanced';
+    agriculturePolicy = scenario.municipalPolicy?.agriculture ?? 'balanced';
+    mobilityPolicy = scenario.municipalPolicy?.mobility ?? 'balanced';
   }
 
   $effect(() => {
@@ -42,7 +52,11 @@
     localStorage.setItem(scenarioStorageKey(), JSON.stringify({ tax, roads, fire, police }));
     const scenarioId = micropolisReactive.cityFileName || micropolisReactive.cityName || 'default';
     const scenario = loadScenarioData(scenarioId);
-    saveScenarioData(updateMunicipalBudgetPolicy(scenario, { education, culture, leisure }));
+    const withBudget = updateMunicipalBudgetPolicy(scenario, { education, culture, leisure });
+    saveScenarioData(updateMunicipalPolicy(withBudget, {
+      housing: housingPolicy, economy: economyPolicy, climate: climatePolicy,
+      agriculture: agriculturePolicy, mobility: mobilityPolicy
+    }));
   }
 
   function apply() {
@@ -87,7 +101,14 @@
         <label class="setting"><span>Éducation <strong>{education}%</strong></span><input type="range" min="0" max="100" step="5" bind:value={education} oninput={persist}/></label>
         <label class="setting"><span>Culture <strong>{culture}%</strong></span><input type="range" min="0" max="100" step="5" bind:value={culture} oninput={persist}/></label>
         <label class="setting"><span>Loisirs <strong>{leisure}%</strong></span><input type="range" min="0" max="100" step="5" bind:value={leisure} oninput={persist}/></label>
-        <p class="future-note">Les crédits éducation, culture et loisirs sont conservés dans le scénario. Leurs effets sur les services seront activés avec les écoles et équipements correspondants.</p>
+        <p class="future-note">Les crédits éducation, culture et loisirs sont conservés dans le scénario. Leurs effets de service seront activés avec les écoles et équipements correspondants.</p>
+        <h3>Questionnaire politique annuel</h3>
+        <p>Tu peux modifier ces orientations chaque année ou conserver les choix précédents. Elles influencent progressivement l'attractivité des secteurs.</p>
+        <label class="policy-setting"><span>Logement</span><select bind:value={housingPolicy} onchange={persist}><option value="affordable">Logement abordable</option><option value="balanced">Équilibre</option><option value="market">Marché immobilier libre</option></select></label>
+        <label class="policy-setting"><span>Économie</span><select bind:value={economyPolicy} onchange={persist}><option value="local">Priorité au marché local</option><option value="balanced">Équilibre</option><option value="export">Industrie et exportation</option></select></label>
+        <label class="policy-setting"><span>Climat</span><select bind:value={climatePolicy} onchange={persist}><option value="adaptation">Adaptation climatique</option><option value="balanced">Équilibre</option><option value="growth">Croissance prioritaire</option></select></label>
+        <label class="policy-setting"><span>Agriculture</span><select bind:value={agriculturePolicy} onchange={persist}><option value="agroecology">Agroécologie</option><option value="balanced">Équilibre</option><option value="intensive">Intensification</option></select></label>
+        <label class="policy-setting"><span>Mobilité</span><select bind:value={mobilityPolicy} onchange={persist}><option value="public">Mobilités collectives</option><option value="balanced">Équilibre</option><option value="road">Réseau routier</option></select></label>
         <div class="budget-facts"><span>Effet routes : {engine?.roadEffect ?? '—'}</span><span>Police : {engine?.policeEffect ?? '—'}</span><span>Pompiers : {engine?.fireEffect ?? '—'}</span></div>
       </div>
       <footer><button class="primary" onclick={apply}>Voter le budget et reprendre</button></footer>
@@ -105,6 +126,8 @@ header{display:flex;justify-content:space-between;align-items:center;padding:14p
 .tabs{display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid #394858}.tabs button,footer button{background:#26374a;color:inherit;border:1px solid #536274;padding:7px 12px;border-radius:4px;cursor:pointer}.tabs button.active{background:#46617d}
 .budget-content{padding:16px;line-height:1.45}.budget-content p{margin:0 0 13px;color:#c1ceda}.budget-content h3{margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid #394858;color:#dcecff;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 .setting{display:block;margin:10px 0}.setting span{display:flex;justify-content:space-between}.setting input{width:100%;margin-top:6px;accent-color:#7ca8d8}.future-note{font-size:11px;color:#a9bac9!important;margin-top:12px!important}
+.policy-setting{display:grid;grid-template-columns:7rem 1fr;align-items:center;gap:8px;margin:8px 0;color:#c1ceda;font-size:11px}
+.policy-setting select{min-width:0;padding:5px 7px;border:1px solid #536274;border-radius:4px;background:#1f3046;color:#edf2f7;font:inherit}
 .budget-facts{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;padding-top:10px;border-top:1px solid #394858;color:#a9bac9;font-size:11px}
 footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid #394858}.primary{background:#3d6489}
 </style>
