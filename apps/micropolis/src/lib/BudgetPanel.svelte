@@ -94,6 +94,8 @@
     }));
     if (typeof localStorage !== 'undefined') localStorage.removeItem(storageKey);
     micropolisReactive.refreshBudgetPanel();
+    micropolisReactive.announceBudgetVote(targetYear);
+    micropolisReactive.closeStatistics();
   }
 </script>
 
@@ -164,7 +166,7 @@
 
   <div class="budget-facts"><span>Routes : {engine?.roadEffect ?? '—'}</span><span>Police : {engine?.policeEffect ?? '—'}</span><span>Pompiers : {engine?.fireEffect ?? '—'}</span></div>
   {#if editable}
-    <footer><button class="primary" onclick={validateProposal}>Valider le budget prévisionnel {targetYear}</button></footer>
+    <footer><button class="primary" onclick={validateProposal}>Voter le budget {targetYear}</button></footer>
   {:else}
     <p class="carry-note">Sans nouvelle proposition, le budget de {micropolisReactive.cityYear} sera reconduit pour l'année suivante.</p>
   {/if}
