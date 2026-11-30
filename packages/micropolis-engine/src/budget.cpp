@@ -96,14 +96,20 @@ void Micropolis::initFundingLevel()
 /** Game decided to show the budget window */
 void Micropolis::doBudget()
 {
-    doBudgetNow(false);
+    doBudgetNow(false, false);
 }
 
 
 /** User queried the budget window */
 void Micropolis::doBudgetFromMenu()
 {
-    doBudgetNow(true);
+    doBudgetNow(true, false);
+}
+
+/** Commit the annual budget after the player confirms the council vote. */
+void Micropolis::applyBudget()
+{
+    doBudgetNow(false, true);
 }
 
 
@@ -113,7 +119,7 @@ void Micropolis::doBudgetFromMenu()
  * @todo Simplify this code. Instead of this nested mess, make a sequence of
  *       assigning funds to road, fire, and police.
  */
-void Micropolis::doBudgetNow(bool fromMenu)
+void Micropolis::doBudgetNow(bool fromMenu, bool approved)
 {
     Quad fireInt   = (int)(fireFund   * firePercent);
     Quad policeInt = (int)(policeFund * policePercent);
@@ -266,27 +272,24 @@ noMoney:
 
     if (!autoBudget || fromMenu) {
 
-        // FIXME: This might have blocked on the Mac, but now it's asynchronous.
-        // Make sure the stuff we do just afterwards is intended to be done immediately
-        // and is not supposed to wait until after the budget dialog is dismissed.
-        // Otherwise don't do it after this and arrange for it to happen when the
-        // modal budget dialog is dismissed.
-        showBudgetWindowAndStartWaiting();
-
-        // FIXME: Only do this AFTER the budget window is accepted.
-
-        if (!fromMenu) {
-
-            fireSpend = fireValue;
-            policeSpend = policeValue;
-            roadSpend = roadValue;
-
-            total = fireSpend + policeSpend + roadSpend;
-
-            Quad moreDough = (Quad)(taxFund - total);
-            spend(-moreDough);
-
+        if (!approved) {
+            // Annual council: calculate a proposal, show it, and wait for the
+            // player's vote. Do not spend or alter the treasury before approval.
+            showBudgetWindowAndStartWaiting();
+            mustDrawBudget = 1;
+            doUpdateHeads();
+            return;
         }
+
+        // The player has voted. Commit the selected funding levels exactly once.
+        fireSpend = fireValue;
+        policeSpend = policeValue;
+        roadSpend = roadValue;
+
+        total = fireSpend + policeSpend + roadSpend;
+
+        Quad moreDough = (Quad)(taxFund - total);
+        spend(-moreDough);
 
         mustDrawBudget = 1;
         doUpdateHeads();
