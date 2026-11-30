@@ -79,8 +79,8 @@ export const CITY_ATTRACTIVENESS_RULES = {
   maximumModifier: 220,
   /** Slow monthly response: 12% of the new signal, 88% retained from last month. */
   monthlyResponse: 0.12,
-  /** R rewards both public and commercial services; taxes are judged against what residents receive. */
-  residentialWeights: { services: 0.25, commercialServices: 0.20, housing: 0.12, fiscalServiceBalance: 0.17, climate: 0.08, urbanWellbeing: 0.18 },
+  /** Three equal pillars: money, service quality, and urban wellbeing. */
+  residentialWeights: { money: 1 / 3, services: 1 / 3, urbanWellbeing: 1 / 3 },
   /** C: customers and access lead; local and imported goods both supply shops. */
   commercialWeights: { population: 0.30, access: 0.25, localGoods: 0.20, imports: 0.10, climate: 0.15 },
   /** I: available workers and market access are the strongest location signals. */
@@ -201,13 +201,20 @@ export function calculateMonthlyCityPressureModifiers(
   const progressiveTaxBurden = Math.pow(excessTax, 1.5);
   const fiscalServiceBalance = clamp(0.5 + (serviceHealth - progressiveTaxBurden) * 0.5, 0, 1);
 
+  // Each pillar is normalized to [0,1] before the equal-weight average.
+  // Money is the affordability of the tax bill after accounting for the
+  // service value residents receive; service quality and wellbeing remain
+  // independent pillars so neither can be hidden inside the fiscal formula.
+  const housingQuality = suitability(clamp(input.residential.housingAffordability + housingBonus, 0, 1), 'housingAffordability');
+  const moneyScore = clamp(0.5 + (housingQuality - 0.5) * 0.25 + (0.5 - progressiveTaxBurden) * 0.75, 0, 1);
+  const servicesScore = clamp(
+    publicServicesQuality * 0.55 + commercialServicesQuality * 0.45,
+    0, 1
+  );
   const scores = {
     residential: weightedScore([
-      [publicServicesQuality, r.services],
-      [commercialServicesQuality, r.commercialServices],
-      [suitability(clamp(input.residential.housingAffordability + housingBonus, 0, 1), 'housingAffordability'), r.housing],
-      [fiscalServiceBalance, r.fiscalServiceBalance],
-      [climate.residential, r.climate],
+      [moneyScore, r.money],
+      [servicesScore, r.services],
       [urbanWellbeingScore, r.urbanWellbeing]
     ]),
     commercial: weightedScore([
