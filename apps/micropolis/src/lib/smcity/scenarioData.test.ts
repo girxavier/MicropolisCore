@@ -17,7 +17,8 @@ import {
   updateScenarioTypeProperty,
   getAgriculturalMarketLocalShare,
   updateAgriculturalMarketOrientation,
-  updateMunicipalBudgetPolicy
+  updateMunicipalBudgetPolicy,
+  updateMunicipalPolicy
 } from './scenarioData';
 
 describe('SmCity scenario data', () => {
@@ -34,6 +35,22 @@ describe('SmCity scenario data', () => {
     const changed = updateMunicipalBudgetPolicy(initial, { education: 60, culture: 25, leisure: 40 });
     expect(changed.municipalBudgetPolicy).toEqual({ education: 60, culture: 25, leisure: 40 });
     expect(() => updateMunicipalBudgetPolicy(initial, { education: 120, culture: 25, leisure: 40 })).toThrow(RangeError);
+  });
+
+  it('persists valid annual policy questionnaire choices with the scenario', () => {
+    const initial = createEmptyScenarioData('orleans');
+    const changed = updateMunicipalPolicy(initial, {
+      housing: 'affordable', economy: 'local', climate: 'adaptation',
+      agriculture: 'agroecology', mobility: 'public'
+    });
+    expect(changed.municipalPolicy).toEqual({
+      housing: 'affordable', economy: 'local', climate: 'adaptation',
+      agriculture: 'agroecology', mobility: 'public'
+    });
+    expect(() => updateMunicipalPolicy(initial, {
+      housing: 'invalid' as never, economy: 'local', climate: 'adaptation',
+      agriculture: 'agroecology', mobility: 'public'
+    })).toThrow(RangeError);
   });
 
   it('normalizes scenario IDs from city file names', () => {
