@@ -16,7 +16,8 @@ import {
   serializeScenarioSave,
   updateScenarioTypeProperty,
   getAgriculturalMarketLocalShare,
-  updateAgriculturalMarketOrientation
+  updateAgriculturalMarketOrientation,
+  updateMunicipalBudgetPolicy
 } from './scenarioData';
 
 describe('SmCity scenario data', () => {
@@ -26,6 +27,13 @@ describe('SmCity scenario data', () => {
     const last = createRandomAgriculturalZone(21, 30, () => 0.999999);
     expect(last).toMatchObject({ level: 1, specialization: 'VIT', productionMode: 'CONV' });
     expect(() => createRandomAgriculturalZone(20, 30, () => 1)).toThrow(RangeError);
+  });
+
+  it('stores the annual education, culture and leisure allocations in the scenario save data', () => {
+    const initial = createEmptyScenarioData('orleans');
+    const changed = updateMunicipalBudgetPolicy(initial, { education: 60, culture: 25, leisure: 40 });
+    expect(changed.municipalBudgetPolicy).toEqual({ education: 60, culture: 25, leisure: 40 });
+    expect(() => updateMunicipalBudgetPolicy(initial, { education: 120, culture: 25, leisure: 40 })).toThrow(RangeError);
   });
 
   it('normalizes scenario IDs from city file names', () => {
