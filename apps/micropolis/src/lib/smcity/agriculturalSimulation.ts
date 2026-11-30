@@ -63,6 +63,13 @@ export function simulateAgriculturalMonth(
   const harvestDateByParcelId: Record<string, string> = {};
 
   for (const [parcelId, parcel] of Object.entries(input.scenario.agriculturalZones ?? {})) {
+    // Zone A / D0 is only a land reservation. It has no crop or production
+    // mode yet, so it must not produce food or consume soil before its first
+    // market-driven specialization is drawn.
+    if (parcel.specialization === null || parcel.productionMode === null) {
+      if (parcel.level === 0) continue;
+      throw new RangeError(`Developed agricultural parcel ${parcelId} has no specialization or production mode`);
+    }
     const conditions = input.conditionsByParcelId[parcelId];
     if (!conditions) throw new Error(`Missing monthly agronomic conditions for parcel ${parcelId}`);
     if (!Number.isInteger(parcel.level) || parcel.level < 0 || parcel.level > 5) {
