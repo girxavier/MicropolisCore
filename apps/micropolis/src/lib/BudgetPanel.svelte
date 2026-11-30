@@ -20,7 +20,25 @@
   const scenarioId = $derived(micropolisReactive.cityFileName || micropolisReactive.cityName || 'default');
   const storageKey = $derived('smcity:annual-budget:v2:' + scenarioId.trim().replace(/\\/g, '/').split('/').pop()?.replace(/\.cty$/i, '').toLowerCase());
   const targetYear = $derived(micropolisReactive.cityYear + 1);
-  const activePolicy = $derived(loadScenarioData(scenarioId));
+  const activePolicy = $derived.by(() => {
+    void micropolisReactive.budgetRevision;
+    void micropolisReactive.cityYear;
+    return loadScenarioData(scenarioId);
+  });
+  const activeBudget = $derived.by(() => {
+    void micropolisReactive.budgetRevision;
+    void micropolisReactive.cityYear;
+    void micropolisReactive.cityMonth;
+    return {
+      tax: engine?.cityTax ?? tax,
+      roads: Math.round((engine?.roadPercent ?? 1) * 100),
+      police: Math.round((engine?.policePercent ?? 1) * 100),
+      fire: Math.round((engine?.firePercent ?? 1) * 100),
+      education: activePolicy.municipalBudgetPolicy?.education ?? 15,
+      culture: activePolicy.municipalBudgetPolicy?.culture ?? 15,
+      leisure: activePolicy.municipalBudgetPolicy?.leisure ?? 15
+    };
+  });
   const monthLabel = $derived(micropolisReactive.cityMonth === 10 ? 'novembre' : 'décembre');
 
   function loadValues() {
@@ -92,13 +110,13 @@
     <section class="active-budget">
       <h4>Budget actuellement appliqué · {micropolisReactive.cityYear}</h4>
       <div>
-        <span>Taxes : <strong>{engine?.cityTax ?? tax}%</strong></span>
-        <span>Routes : <strong>{Math.round((engine?.roadPercent ?? 1) * 100)}%</strong></span>
-        <span>Police : <strong>{Math.round((engine?.policePercent ?? 1) * 100)}%</strong></span>
-        <span>Pompiers : <strong>{Math.round((engine?.firePercent ?? 1) * 100)}%</strong></span>
-        <span>Éducation : <strong>{activePolicy.municipalBudgetPolicy?.education ?? 15}%</strong></span>
-        <span>Culture : <strong>{activePolicy.municipalBudgetPolicy?.culture ?? 15}%</strong></span>
-        <span>Loisirs : <strong>{activePolicy.municipalBudgetPolicy?.leisure ?? 15}%</strong></span>
+        <span>Taxes : <strong>{activeBudget.tax}%</strong></span>
+        <span>Routes : <strong>{activeBudget.roads}%</strong></span>
+        <span>Police : <strong>{activeBudget.police}%</strong></span>
+        <span>Pompiers : <strong>{activeBudget.fire}%</strong></span>
+        <span>Éducation : <strong>{activeBudget.education}%</strong></span>
+        <span>Culture : <strong>{activeBudget.culture}%</strong></span>
+        <span>Loisirs : <strong>{activeBudget.leisure}%</strong></span>
       </div>
     </section>
   {/if}
