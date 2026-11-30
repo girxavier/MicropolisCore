@@ -1,47 +1,97 @@
 import { describe, expect, it } from 'vitest';
 import { advanceAgriculturalSoilFertility, calculateAgriculturalYield } from './agriculturalProduction';
+import { AGRICULTURAL_STAGE_YIELD_MULTIPLIERS } from './agriculturalProfiles';
 
 const ideal = {
   specialization: 'MAR' as const,
   developmentLevel: 2 as const,
-  productionMode: 'BIO' as const,
-  potentialYieldTonnesPerMonth: 100,
-  waterSuitability: 1,
-  sunshineSuitability: 1,
-  temperatureSuitability: 1,
+  month: 6,
+  rainfallMm: 65,
+  sunshineHours: 190,
+  minimumTemperatureC: 15,
+  maximumTemperatureC: 25,
   soilFertility: 1
 };
 
-describe('Agricultural production', () => {
-  it('returns the calibrated potential yield when all conditions are ideal', () => {
-    expect(calculateAgriculturalYield(ideal).productionTonnes).toBe(100);
+describe('Agricultural production profiles', () => {
+  it('uses a linear development yield curve from D0 to D5', () => {
+    expect(Object.values(AGRICULTURAL_STAGE_YIELD_MULTIPLIERS)).toEqual([1, 1.25, 1.5, 1.75, 2, 2.25]);
+    for (let level = 1; level <= 5; level += 1) {
+      expect(AGRICULTURAL_STAGE_YIELD_MULTIPLIERS[level as 1 | 2 | 3 | 4 | 5] -
+        AGRICULTURAL_STAGE_YIELD_MULTIPLIERS[(level - 1) as 0 | 1 | 2 | 3 | 4]).toBeCloseTo(0.25);
+    }
   });
 
-  it('makes each limiting agronomic factor reduce the physical harvest', () => {
+  it('makes BIO production exactly 30% lower under identical conditions', () => {
+    const conventional = calculateAgriculturalYield({ ...ideal, productionMode: 'CONV' });
+    const bio = calculateAgriculturalYield({ ...ideal, productionMode: 'BIO' });
+    expect(bio.productionTonnes).toBeCloseTo(conventional.productionTonnes * 0.7);
+    expect(bio.productionModeFactor).toBe(0.7);
+  });
+
+  it('applies seasonal, rainfall, sunshine, temperature and soil effects to physical tonnes', () => {
     const result = calculateAgriculturalYield({
       ...ideal,
-      waterSuitability: 0.5,
-      sunshineSuitability: 0.8,
-      temperatureSuitability: 0.75,
-      soilFertility: 0.9
+      productionMode: 'CONV',
+      rainfallMm: 20,
+      sunshineHours: 100,
+      maximumTemperatureC: 38,
+      soilFertility: 0.5
     });
-    expect(result.productionTonnes).toBeCloseTo(27);
-    expect(result.waterFactor).toBe(0.5);
-    expect(result.sunshineFactor).toBe(0.8);
-    expect(result.temperatureFactor).toBe(0.75);
-    expect(result.soilFactor).toBe(0.9);
+    expect(result.productionTonnes).toBeLessThan(
+      calculateAgriculturalYield({ ...ideal, productionMode: 'CONV' }).productionTonnes
+    );
+    expect(result.heatStressFactor).toBeLessThan(1);
+    expect(result.soilFactor).toBe(0.675);
   });
 
-  it('returns zero production when a critical resource factor is zero', () => {
-    expect(calculateAgriculturalYield({ ...ideal, waterSuitability: 0 }).productionTonnes).toBe(0);
+  it('does not deplete conventional soil before ten years, then starts depletion', () => {
+    const before = calculateAgriculturalYield({ ...ideal, productionMode: 'CONV', activityAgeMonths: 119 });
+    const atThreshold = calculateAgriculturalYield({ ...ideal, productionMode: 'CONV', activityAgeMonths: 120 });
+    expect(before.monthlySoilBalance).toBe(0);
+    expect(atThreshold.monthlySoilBalance).toBeLessThan(0);
   });
 
-  it('rejects suitability values outside the normalized range', () => {
-    expect(() => calculateAgriculturalYield({ ...ideal, waterSuitability: 1.1 })).toThrow(RangeError);
-    expect(() => calculateAgriculturalYield({ ...ideal, soilFertility: -0.1 })).toThrow(RangeError);
+  it('does not deplete BIO soil before twenty years, then starts depletion', () => {
+    const before = calculateAgriculturalYield({ ...ideal, productionMode: 'BIO', activityAgeMonths: 239 });
+    const atThreshold = calculateAgriculturalYield({ ...ideal, productionMode: 'BIO', activityAgeMonths: 240 });
+    expect(before.monthlySoilBalance).toBe(0);
+    expect(atThreshold.monthlySoilBalance).toBeLessThan(0);
   });
 
-  it('clamps soil fertility to the valid range while applying the calibrated monthly balance', () => {
+  it('recovers soil after a crop assignment change', () => {
+    const result = calculateAgriculturalYield({
+      ...ideal, productionMode: 'CONV', activityAgeMonths: 200, soilRecoveryActive: true
+    });
+    expect(result.monthlySoilBalance).toBeGreaterThan(0);
+    expect(advanceAgriculturalSoilFertility(0.7, result.monthlySoilBalance)).toBeCloseTo(0.71);
+    expect(advanceAgriculturalSoilFertility(0.995, result.monthlySoilBalance)).toBe(1);
+  });
+
+  it('keeps livestock pollution high in BIO and extreme in conventional farming', () => {
+    const bio = calculateAgriculturalYield({ ...ideal, specialization: 'ELE', productionMode: 'BIO', developmentLevel: 2 });
+    const conventional = calculateAgriculturalYield({ ...ideal, specialization: 'ELE', productionMode: 'CONV', developmentLevel: 2 });
+    const marketGarden = calculateAgriculturalYield({ ...ideal, specialization: 'MAR', productionMode: 'BIO', developmentLevel: 2 });
+    expect(bio.pollutionPoints).toBeGreaterThan(50);
+    expect(conventional.pollutionPoints).toBeGreaterThan(90);
+    expect(marketGarden.pollutionPoints).toBeLessThan(2);
+  });
+
+  it('keeps conventional D1/D2 pollution tiny and D4/D5 pollution strong', () => {
+    const pollution = [1, 2, 3, 4, 5].map(level =>
+      calculateAgriculturalYield({
+        ...ideal, specialization: 'CER', productionMode: 'CONV',
+        developmentLevel: level as 1 | 2 | 3 | 4 | 5
+      }).pollutionPoints
+    );
+    expect(pollution[0]).toBeLessThan(5);
+    expect(pollution[1]).toBeLessThan(10);
+    expect(pollution[3]).toBeGreaterThan(50);
+    expect(pollution[4]).toBeGreaterThan(80);
+  });
+
+  it('rejects invalid monthly inputs and clamps soil fertility', () => {
+    expect(() => calculateAgriculturalYield({ ...ideal, productionMode: 'BIO', month: 12 })).toThrow(RangeError);
     expect(advanceAgriculturalSoilFertility(0.8, -0.1)).toBeCloseTo(0.7);
     expect(advanceAgriculturalSoilFertility(0.95, 0.1)).toBe(1);
     expect(advanceAgriculturalSoilFertility(0.05, -0.1)).toBe(0);
