@@ -22,6 +22,36 @@ describe('Agricultural production profiles', () => {
     }
   });
 
+  it('delivers cereal harvest only in June and vine harvest only in November', () => {
+    const cerealJune = calculateAgriculturalYield({
+      ...ideal, specialization: 'CER', productionMode: 'CONV', month: 5
+    });
+    const cerealJuly = calculateAgriculturalYield({
+      ...ideal, specialization: 'CER', productionMode: 'CONV', month: 6
+    });
+    const vineNovember = calculateAgriculturalYield({
+      ...ideal, specialization: 'VIT', productionMode: 'CONV', month: 10
+    });
+    const vineOctober = calculateAgriculturalYield({
+      ...ideal, specialization: 'VIT', productionMode: 'CONV', month: 9
+    });
+    expect(cerealJune.productionTonnes).toBeGreaterThan(0);
+    expect(cerealJuly.productionTonnes).toBe(0);
+    expect(vineNovember.productionTonnes).toBeGreaterThan(0);
+    expect(vineOctober.productionTonnes).toBe(0);
+  });
+
+  it('produces maraichage and livestock harvest in every month', () => {
+    for (let month = 0; month < 12; month += 1) {
+      for (const specialization of ['MAR', 'ELE'] as const) {
+        const result = calculateAgriculturalYield({
+          ...ideal, specialization, productionMode: 'CONV', month
+        });
+        expect(result.productionTonnes).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('makes BIO production exactly 30% lower under identical conditions', () => {
     const conventional = calculateAgriculturalYield({ ...ideal, productionMode: 'CONV' });
     const bio = calculateAgriculturalYield({ ...ideal, productionMode: 'BIO' });
