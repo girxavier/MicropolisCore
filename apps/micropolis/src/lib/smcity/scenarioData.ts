@@ -421,6 +421,10 @@ export function advanceAgriculturalDevelopment(
     const firstAssignment = zone.level === 0 && zone.specialization === null && zone.productionMode === null && nextLevel === 1
       ? createRandomAgriculturalZone(zone.x, zone.y, random)
       : null;
+    // A known farm that regrows from D0 after soil exhaustion keeps its type.
+    // Mark the return year so the same anniversary cannot immediately regress it again.
+    const returningKnownFarmFromD0 = zone.level === 0 && zone.specialization !== null &&
+      zone.productionMode !== null && nextLevel === 1;
     agriculturalZones[key] = {
       ...zone,
       ...(firstAssignment ? {
@@ -430,6 +434,7 @@ export function advanceAgriculturalDevelopment(
       activityAgeMonths,
       level: nextLevel,
       monthsInStage: nextMonthsInStage,
+      lastStageRegressionAgeYears: returningKnownFarmFromD0 ? ageYears : zone.lastStageRegressionAgeYears,
       soilFertility: recoveringFertility,
       soilRecoveryActive: Boolean(zone.soilRecoveryActive && (recoveringFertility ?? 1) < 1)
     };
