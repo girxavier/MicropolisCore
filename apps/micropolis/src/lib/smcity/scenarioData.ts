@@ -170,8 +170,8 @@ export function upsertAgriculturalZone(data: ScenarioData, zone: AgriculturalZon
   if (!Number.isInteger(zone.x) || !Number.isInteger(zone.y) || zone.x < 1 || zone.y < 1 ||
       !Number.isInteger(zone.level) || zone.level < 0 || zone.level > 5 ||
       !Number.isInteger(zone.monthsInStage) || zone.monthsInStage < 0 || zone.monthsInStage > 11 ||
-      !['MAR', 'CER', 'ELE', 'VIT'].includes(zone.specialization) ||
-      !['BIO', 'CONV'].includes(zone.productionMode) ||
+      !(zone.specialization === 'MAR' || zone.specialization === 'CER' || zone.specialization === 'ELE' || zone.specialization === 'VIT') ||
+      !(zone.productionMode === 'BIO' || zone.productionMode === 'CONV') ||
       (zone.soilFertility !== undefined && (!Number.isFinite(zone.soilFertility) || zone.soilFertility < 0 || zone.soilFertility > 1)) ||
       (zone.activityAgeMonths !== undefined && (!Number.isInteger(zone.activityAgeMonths) || zone.activityAgeMonths < 0)) ||
       (zone.lastStageRegressionAgeYears !== undefined && (!Number.isInteger(zone.lastStageRegressionAgeYears) || zone.lastStageRegressionAgeYears < 0))) {
