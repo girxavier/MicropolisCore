@@ -431,10 +431,13 @@ export function advanceAgriculturalDevelopment(
         specialization: firstAssignment.specialization,
         productionMode: firstAssignment.productionMode
       } : {}),
-      activityAgeMonths,
+      // D0 is only a reservation: the farm's biological age starts when its
+      // specialization is revealed. A known farm returning from D0 keeps its age.
+      activityAgeMonths: firstAssignment ? 0 : activityAgeMonths,
       level: nextLevel,
       monthsInStage: nextMonthsInStage,
-      lastStageRegressionAgeYears: returningKnownFarmFromD0 ? ageYears : zone.lastStageRegressionAgeYears,
+      lastStageRegressionAgeYears: firstAssignment ? 0
+        : returningKnownFarmFromD0 ? ageYears : zone.lastStageRegressionAgeYears,
       soilFertility: recoveringFertility,
       soilRecoveryActive: Boolean(zone.soilRecoveryActive && (recoveringFertility ?? 1) < 1)
     };
