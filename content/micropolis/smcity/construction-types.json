@@ -187,6 +187,10 @@
           "label": "Administration"
         },
         {
+          "id": "CIV.THIRD_PLACE",
+          "label": "Tiers-lieu"
+        },
+        {
           "id": "CIV.POLICE",
           "label": "Police / gendarmerie"
         },
@@ -224,7 +228,7 @@
         },
         {
           "id": "CIV.THEATRE",
-          "label": "Théâtre"
+          "label": "Salle de spectacle / théâtre"
         },
         {
           "id": "CIV.GYM",
