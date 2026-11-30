@@ -66,10 +66,13 @@
         </span>
     </div>
     {#if micropolisReactive.climateWeather}
-        <div class="hud-weather" aria-label="Météo de la semaine">
-            <strong>{micropolisReactive.climateWeather.label}</strong>
-            <span>{micropolisReactive.climateWeather.precipitationMm.toFixed(1)} mm de pluie</span>
-            <span>{micropolisReactive.climateWeather.sunshineHours.toFixed(0)} h de soleil</span>
+        <div class="hud-weather" aria-label="Météo de la semaine"><strong>{micropolisReactive.climateWeather.label}</strong></div>
+    {/if}
+    {#if micropolisReactive.latestAgriculturalMonth}
+        <div class="hud-agriculture" aria-label="Bilan agricole du mois">
+            <span>RÉCOLTE LOCALE</span><strong>{micropolisReactive.latestAgriculturalMonth.foodBalance.localProductionTonnes.toFixed(1)} t</strong>
+            <span>IMPORTATIONS</span><strong>{micropolisReactive.latestAgriculturalMonth.foodBalance.importsRequiredTonnes.toFixed(1)} t</strong>
+            <span>STOCK FIN DE MOIS</span><strong>{micropolisReactive.latestAgriculturalMonth.closingFoodStockTonnes.toFixed(1)} t</strong>
         </div>
     {/if}
     <div class="hud-row hud-city-climate-index" aria-label="Indice climat de la carte">
@@ -81,7 +84,7 @@
 			<span class="rci-item"><span class="rci-letter">R</span> {micropolisReactive.demandR}</span>
 			<span class="rci-item"><span class="rci-letter">C</span> {micropolisReactive.demandC}</span>
 			<span class="rci-item"><span class="rci-letter">I</span> {micropolisReactive.demandI}</span>
-			<span class="rci-item agricultural-demand" title="Indicateur agricole provisoire : 70 % R + 20 % C + 10 % I. La disponibilité en eau et la sécheresse agiront ensuite sur le développement réel des exploitations."><span class="rci-letter">A</span> {micropolisReactive.demandA}</span>
+			<span class="rci-item agricultural-demand" title="Pression agricole calculée à partir des besoins alimentaires, des récoltes locales et des stocks. Les importations ne réduisent pas le déficit local."><span class="rci-letter">A</span> {micropolisReactive.demandA}</span>
 		</span>
 		<span class="hud-tax">{taxLabel}</span>
 		<span class="hud-speed" class:paused={micropolisReactive.simPaused}>{simLabel}</span>
@@ -196,6 +199,7 @@
         font-variant-numeric: tabular-nums;
     }
 
+	.hud-agriculture { display:grid; grid-template-columns:1fr auto; gap:0.12rem 0.6rem; margin-top:0.25rem; padding:0.25rem 0.35rem; background:rgba(130,180,105,.12); color:#d5e8c5; font-size:.68rem; font-variant-numeric:tabular-nums; }
 	.hud-meta {
 		margin-top: 0.25rem;
 		grid-template-columns: 1fr 4.25rem 4.5rem;
