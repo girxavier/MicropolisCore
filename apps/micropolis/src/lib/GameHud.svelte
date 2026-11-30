@@ -49,9 +49,6 @@
 						{/each}
 					</select>
 				</label>
-				<div class="city-population">
-					<span>POPULATION</span><strong>{Math.round(population).toLocaleString('fr-FR')} habitants</strong>
-				</div>
 				<div class="pressure-row" aria-label="Indices de pression">
 					<span><b class="r">R</b> {micropolisReactive.demandR}</span>
 					<span><b class="c">C</b> {micropolisReactive.demandC}</span>
@@ -137,8 +134,6 @@
 		width: 100%; min-width: 0; border: 1px solid #53677e; border-radius: 3px;
 		padding: .22rem .35rem; background: #1f3046; color: #f4f4f0; font: inherit; pointer-events: auto;
 	}
-	.city-population { display:flex; justify-content:space-between; margin-top:.48rem; padding:.32rem .4rem; background:#ffffff0d; color:#b8c8d8; font-size:.68rem; }
-	.city-population strong { color:#fff; font-size:.8rem; font-variant-numeric:tabular-nums; }
 	.pressure-row { display:flex; justify-content:space-between; gap:.45rem; margin-top:.45rem; padding:.25rem .4rem; background:#ffffff09; font-variant-numeric:tabular-nums; }
 	.pressure-row b { margin-right:.15rem; }
 	.r { color:#7ecb87; } .c { color:#78b8f1; } .i { color:#efb16c; } .a { color:#b6d982; }

@@ -492,6 +492,16 @@ class MicropolisReactiveCallback {
 		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
 		const engine = attachedSimulator?.micropolis;
 		let scenario = loadScenarioData(scenarioId);
+		// The native engine normally requests the annual budget from collectTax().
+		// Keep a date-driven UI fallback as well: some city states do not reach that
+		// callback reliably, but the council must still meet once every December.
+		// A saved pending vote prevents the December prompt from reopening.
+		if (month === 11 && engine && !scenario.pendingAnnualBudget && !budgetModalRequested
+			&& (engine.resPop + engine.comPop + engine.indPop) > 0) {
+			budgetModalRequested = true;
+			attachedSimulator?.setPaused(true);
+			budgetRevision++;
+		}
 		// A December vote is only a pending decision. It is committed at the
 		// first date callback of its effective year (January), never in December.
 		const pendingBudget = scenario.pendingAnnualBudget;
