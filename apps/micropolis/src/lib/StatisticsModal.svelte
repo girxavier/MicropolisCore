@@ -9,6 +9,7 @@
     climate: false, production: false, imports: false, sunshine: false
   });
   let canvas = $state<HTMLCanvasElement | null>(null);
+  let hoveredPoint = $state<{ x: number; y: number; text: string } | null>(null);
   const months = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
   const series = [
     { id:'r', label:'Pression R', unit:'points', color:'#62c76b', field:'rPressure' },
@@ -133,6 +134,7 @@
             <span>Survole un point pour afficher sa valeur exacte</span>
           </div>
           <div class="chart-unit-note">Chaque indicateur est normalisé séparément pour rendre les évolutions lisibles ; les infobulles affichent les valeurs réelles et leurs unités.</div>
+          <div class="chart-plot">
           <svg viewBox="0 0 100 52" preserveAspectRatio="none" role="img" aria-label="Courbes des indicateurs mensuels">
             <line x1="8" y1="8" x2="92" y2="8"/><line x1="8" y1="27" x2="92" y2="27"/><line x1="8" y1="46" x2="92" y2="46"/>
             {#each series as item}
@@ -140,14 +142,25 @@
                 <polyline points={linePoints(item)} fill="none" stroke={item.color} stroke-width="1.1" vector-effect="non-scaling-stroke"/>
                 {#each chartPoints(item) as point, index}
                   {#if point}
-                    <circle cx={point.x} cy={point.y} r="0.95" fill={item.color} stroke="#101923" stroke-width=".25">
-                      <title>{months[rows[index].month]} {rows[index].year} · {formatValue(point.value, item.unit)}</title>
-                    </circle>
+                    <circle cx={point.x} cy={point.y} r="0.95" fill={item.color} stroke="#101923" stroke-width=".25"
+                      aria-label={`${months[rows[index].month]} ${rows[index].year} · ${formatValue(point.value, item.unit)}`}
+                      onmouseenter={(event) => {
+                        const svgRect = (event.currentTarget as SVGCircleElement).ownerSVGElement?.getBoundingClientRect();
+                        const plotRect = (event.currentTarget as SVGCircleElement).ownerSVGElement?.parentElement?.getBoundingClientRect();
+                        if (svgRect && plotRect) hoveredPoint = {
+                          x: svgRect.left - plotRect.left + point.x / 100 * svgRect.width,
+                          y: svgRect.top - plotRect.top + point.y / 52 * svgRect.height,
+                          text: `${months[rows[index].month]} ${rows[index].year} · ${formatValue(point.value, item.unit)}`
+                        };
+                      }}
+                      onmouseleave={() => hoveredPoint = null} />
                   {/if}
                 {/each}
               {/if}
             {/each}
           </svg>
+          {#if hoveredPoint}<div class="chart-tooltip" style:left={`${Math.min(hoveredPoint.x, 560)}px`} style:top={`${Math.max(0, hoveredPoint.y - 42)}px`}>{hoveredPoint.text}</div>{/if}
+          </div>
           <div class="month-axis">{#each rows as row}<span>{months[row.month]}</span>{/each}</div>
           {#if rows.length === 0}
             <p class="empty">Les données apparaîtront au fil des prochains changements de mois. L'historique commence avec cette version.</p>
@@ -179,6 +192,6 @@
 .stats-window{position:fixed;z-index:46;left:50%;top:50%;transform:translate(-50%,-50%);width:min(980px,94vw);max-height:88vh;overflow:auto;background:#111b27;color:#edf2f7;border:1px solid #536274;border-radius:8px;box-shadow:0 18px 60px #000b;font:13px ui-monospace,monospace}
 header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #394858}h2{font-size:17px;margin:0}header p{margin:4px 0 0;color:#aab8c7}.close{font-size:24px;background:none;border:0;color:inherit;cursor:pointer}
 .tabs{display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid #394858}.tabs button,footer button{background:#26374a;color:inherit;border:1px solid #536274;padding:7px 12px;border-radius:4px;cursor:pointer}.tabs button.active{background:#46617d}
-.stats-body{display:grid;grid-template-columns:230px 1fr;gap:16px;padding:16px}.series-list{display:flex;flex-direction:column;gap:9px}.series-list label{display:flex;gap:6px;align-items:center;font-size:11px}.series-list small{color:#8fa4b8}.series-list i{width:9px;height:9px;flex:none;border-radius:50%}.chart-heading{display:flex;justify-content:space-between;gap:12px;color:#c5d2df}.chart-heading span,.chart-unit-note{color:#91a5b8;font-size:10px}.chart-unit-note{margin-top:5px;line-height:1.45}svg{width:100%;height:260px;margin-top:12px;background:#0b131d;border:1px solid #334354}svg line{stroke:#334354;stroke-width:.35}svg circle{cursor:crosshair}.month-axis{display:flex;justify-content:space-between;color:#9eb0c2;font-size:10px}.empty{color:#c6a96a;line-height:1.5}.map-body{padding:18px}.map-body h3{margin:0 0 8px}.map-body p{max-width:760px;line-height:1.5;color:#bac7d3}.map-switch{display:flex;gap:8px;margin:10px 0}.map-switch button{background:#26374a;color:inherit;border:1px solid #536274;padding:6px 10px;border-radius:4px;cursor:pointer}.map-switch button.active{background:#46617d}.map-body canvas{display:block;width:min(720px,100%);height:auto;image-rendering:pixelated;border:1px solid #8595a5;background:#28323d}.map-legend{display:flex;justify-content:space-between;width:min(720px,100%);font-size:11px;color:#b9c9d8;margin-top:6px}.map-class-note{margin-top:5px;color:#91a5b8;font-size:10px}footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid #394858;color:#9fb0c0;font-size:10px}
+.stats-body{display:grid;grid-template-columns:230px 1fr;gap:16px;padding:16px}.chart-plot{position:relative}.chart-tooltip{position:absolute;z-index:2;transform:translateX(-50%);max-width:min(300px,90%);padding:7px 10px;border:1px solid #9db4ca;border-radius:4px;background:#07111eeF;color:#fff;font-size:14px;font-weight:700;line-height:1.35;white-space:nowrap;pointer-events:none;box-shadow:0 3px 12px #0009}.series-list{display:flex;flex-direction:column;gap:9px}.series-list label{display:flex;gap:6px;align-items:center;font-size:11px}.series-list small{color:#8fa4b8}.series-list i{width:9px;height:9px;flex:none;border-radius:50%}.chart-heading{display:flex;justify-content:space-between;gap:12px;color:#c5d2df}.chart-heading span,.chart-unit-note{color:#91a5b8;font-size:10px}.chart-unit-note{margin-top:5px;line-height:1.45}svg{width:100%;height:260px;margin-top:12px;background:#0b131d;border:1px solid #334354}svg line{stroke:#334354;stroke-width:.35}svg circle{cursor:crosshair}.month-axis{display:flex;justify-content:space-between;color:#9eb0c2;font-size:10px}.empty{color:#c6a96a;line-height:1.5}.map-body{padding:18px}.map-body h3{margin:0 0 8px}.map-body p{max-width:760px;line-height:1.5;color:#bac7d3}.map-switch{display:flex;gap:8px;margin:10px 0}.map-switch button{background:#26374a;color:inherit;border:1px solid #536274;padding:6px 10px;border-radius:4px;cursor:pointer}.map-switch button.active{background:#46617d}.map-body canvas{display:block;width:min(720px,100%);height:auto;image-rendering:pixelated;border:1px solid #8595a5;background:#28323d}.map-legend{display:flex;justify-content:space-between;width:min(720px,100%);font-size:11px;color:#b9c9d8;margin-top:6px}.map-class-note{margin-top:5px;color:#91a5b8;font-size:10px}footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid #394858;color:#9fb0c0;font-size:10px}
 @media(max-width:700px){.stats-body{grid-template-columns:1fr}.series-list{display:grid;grid-template-columns:1fr 1fr}.stats-window{max-height:94vh}.chart-heading{flex-direction:column}}
 </style>
