@@ -605,7 +605,7 @@ void Micropolis::init()
 
     autoBulldoze = true;
 
-    autoBudget = true;
+    autoBudget = false; // SmCity requires an annual council budget vote.
 
     gameLevel = LEVEL_EASY;
 
@@ -733,7 +733,7 @@ void Micropolis::simInit()
     cityTime = 0;
     setEnableDisasters(true); // Enable disasters
     setAutoBulldoze(true); // Enable auto bulldoze
-    setAutoBudget(true); // Enable auto-budget
+    setAutoBudget(false); // Mandatory annual budget vote; no silent automatic renewal.
     blinkFlag = 1;
     changeEval();
     simPaused = false; // Simulation is running
