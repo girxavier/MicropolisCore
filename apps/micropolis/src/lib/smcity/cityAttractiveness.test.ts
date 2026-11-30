@@ -90,9 +90,10 @@ describe('monthly city attractiveness', () => {
   });
 
   it('does not count the climate adaptation policy twice in residential wellbeing', () => {
-    const balanced = calculateMonthlyCityPressureModifiers(favourable);
+    const moderateWeather = { ...favourable, climate: { minimumTemperatureC: 18, maximumTemperatureC: 35, rainfallMm: 65, sunshineHours: 190 } };
+    const balanced = calculateMonthlyCityPressureModifiers(moderateWeather);
     const adapted = calculateMonthlyCityPressureModifiers({
-      ...favourable,
+      ...moderateWeather,
       policy: { housing: 'balanced', economy: 'balanced', climate: 'adaptation', agriculture: 'balanced', mobility: 'balanced' }
     });
     expect(adapted.residential).toBeGreaterThan(balanced.residential);
@@ -172,9 +173,10 @@ describe('monthly city attractiveness', () => {
   });
 
   it('lets the annual political choices alter sector attractiveness', () => {
-    const balanced = calculateMonthlyCityPressureModifiers(favourable);
+    const moderateWeather = { ...favourable, climate: { minimumTemperatureC: 18, maximumTemperatureC: 35, rainfallMm: 65, sunshineHours: 190 } };
+    const balanced = calculateMonthlyCityPressureModifiers(moderateWeather);
     const policyDriven = calculateMonthlyCityPressureModifiers({
-      ...favourable,
+      ...moderateWeather,
       policy: {
         housing: 'affordable', economy: 'local', climate: 'adaptation',
         agriculture: 'agroecology', mobility: 'public'
