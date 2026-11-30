@@ -1,6 +1,7 @@
 import type { AgriculturalDevelopmentLevel, AgriculturalSpecializationId } from './scenarioData';
 
 export type AgriculturalProductionMode = 'BIO' | 'CONV';
+export type AgriculturalFarmType = 'MAR' | 'ELE' | 'CER' | 'VIT';
 
 /**
  * Gameplay calibration, expressed per agricultural parcel (not per hectare).
@@ -86,7 +87,7 @@ export const AGRICULTURAL_LIFECYCLE_RULES = {
 } as const;
 
 /** Four agricultural production profiles; values are initial gameplay calibration. */
-export const AGRICULTURAL_CROP_PROFILES: Record<AgriculturalSpecializationId, AgriculturalCropProfile> = {
+export const AGRICULTURAL_CROP_PROFILES: Record<AgriculturalFarmType, AgriculturalCropProfile> = {
   MAR: {
     id: 'MAR', label: 'Maraîchage', baseTonnesPerParcelMonth: 0.8,
     seasonalHarvest: [0.2, 0.2, 0.35, 0.7, 1, 1, 1, 1, 0.9, 0.65, 0.3, 0.2],
@@ -119,6 +120,6 @@ export const AGRICULTURAL_CROP_PROFILES: Record<AgriculturalSpecializationId, Ag
 
 export const AGRICULTURAL_PRODUCTION_MODES: readonly AgriculturalProductionMode[] = ['BIO', 'CONV'];
 
-export function getAgriculturalCropProfile(specialization: AgriculturalSpecializationId): AgriculturalCropProfile {
+export function getAgriculturalCropProfile(specialization: AgriculturalFarmType): AgriculturalCropProfile {
   return AGRICULTURAL_CROP_PROFILES[specialization];
 }
