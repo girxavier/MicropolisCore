@@ -673,9 +673,9 @@
         let buildable = true;
         for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) {
           const tile = micropolis.getTile(left + dx, top + dy) & eng.MapTileBits.LOMASK.value;
-          const isOwnCivicTile = existingAtCenter && civicFacilityMapTileIds.includes(tile as never);
+          const isOwnCivicTile = existingAtCenter && civicFacilityMapTileIds.some((reservedId) => reservedId === tile);
           const isBuildableNaturalGround = tile === eng.Tiles.DIRT.value ||
-            (tile >= eng.Tiles.WOODS_LOW.value && tile <= eng.Tiles.LASTRUBBLE.value) ||
+            (tile >= eng.Tiles.WOODS_LOW.value && tile <= eng.Tiles.WOODS_HIGH.value) ||
             isOwnCivicTile;
           if (!isBuildableNaturalGround) buildable = false;
         }
