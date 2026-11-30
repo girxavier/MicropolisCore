@@ -27,15 +27,15 @@
 	}
 
 	function setAgriculturalType(event: Event): void {
-		if (!zs.visible || !agriculturalZone) return;
+		if (!zs.visible || !agriculturalZone || !agriculturalZone.productionMode) return;
 		const specialization = (event.currentTarget as HTMLSelectElement).value as 'MAR' | 'ELE' | 'CER' | 'VIT';
 		micropolisReactive.setAgriculturalAssignmentAt(zs.x, zs.y, specialization, agriculturalZone.productionMode);
 	}
 
 	function setAgriculturalMode(event: Event): void {
-		if (!zs.visible || !agriculturalZone) return;
+		if (!zs.visible || !agriculturalZone || !agriculturalZone.specialization) return;
 		const mode = (event.currentTarget as HTMLSelectElement).value as 'BIO' | 'CONV';
-		micropolisReactive.setAgriculturalAssignmentAt(zs.x, zs.y, agriculturalZone.specialization as 'MAR' | 'ELE' | 'CER' | 'VIT', mode);
+		micropolisReactive.setAgriculturalAssignmentAt(zs.x, zs.y, agriculturalZone.specialization, mode);
 	}
 
 	function close(): void {
