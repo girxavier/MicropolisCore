@@ -74,8 +74,10 @@ export function computeMapCellClimateIndices(mapTiles: ArrayLike<number>, scenar
 	for (const zone of Object.values(scenario?.agriculturalZones ?? {})) {
 		// An anonymous Zone A / D0 has no agricultural specialization yet and
 		// therefore contributes no crop-specific climate coefficient.
-		if (zone.level <= 0 || zone.level > 5 || !zone.specialization || !zone.productionMode) continue;
-		const rule = getAgriculturalClimateRule(zone.specialization, `D${zone.level}`, zone.productionMode, scenario);
+		if (zone.level < 0 || zone.level > 5 || !zone.specialization || !zone.productionMode) continue;
+		// A specialized farm that has regressed to D0 still has a crop and keeps
+		// its base (D1) climate footprint; an anonymous Zone A remains neutral.
+		const rule = getAgriculturalClimateRule(zone.specialization, `D${Math.max(1, zone.level)}`, zone.productionMode, scenario);
 		const value = rule.kind === 'fixed' ? rule.value : rule.kind === 'range' ? (rule.min + rule.max) / 2 : 0;
 		for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) {
 			const x = zone.x + dx, y = zone.y + dy;
