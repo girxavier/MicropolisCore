@@ -8,6 +8,7 @@ import {
 
 const favourable: CityAttractivenessInputs = {
   climate: { minimumTemperatureC: 14, maximumTemperatureC: 24, rainfallMm: 65, sunshineHours: 190 },
+  urbanWellbeing: { climateIndex: 0, severeClimateEvents: [], pollutionQuality: 0.9, natureCoverage: 0.8 },
   residential: { publicServicesQuality: 0.9, commercialServicesQuality: 0.9, housingAffordability: 0.8, taxRate: 5 },
   commercial: { populationDemand: 0.8, accessibility: 0.9, localSupply: 0.8, importSupply: 0.8 },
   industrial: { laborAvailability: 0.8, marketAccess: 0.9, localDemand: 0.8 },
@@ -18,6 +19,7 @@ describe('monthly city attractiveness', () => {
   it('is deterministic for identical monthly market and climate inputs', () => {
     const neutral: CityAttractivenessInputs = {
       climate: { minimumTemperatureC: 14, maximumTemperatureC: 24, rainfallMm: 65, sunshineHours: 190 },
+      urbanWellbeing: { climateIndex: 0, severeClimateEvents: [], pollutionQuality: 0.5, natureCoverage: 0.5 },
       residential: { publicServicesQuality: 0.5, commercialServicesQuality: 0.5, housingAffordability: 0.5, taxRate: 5 },
       commercial: { populationDemand: 0.5, accessibility: 0.5, localSupply: 0.5, importSupply: 0.5 },
       industrial: { laborAvailability: 0.5, marketAccess: 0.5, localDemand: 0.5 },
@@ -59,6 +61,30 @@ describe('monthly city attractiveness', () => {
     expect(highTaxPoorServices.residential).toBeLessThan(0);
   });
 
+  it('penalizes a deteriorating urban climate and severe weather events', () => {
+    const healthy = calculateMonthlyCityPressureModifiers(favourable);
+    const climateDamaged = calculateMonthlyCityPressureModifiers({
+      ...favourable,
+      urbanWellbeing: {
+        climateIndex: 65,
+        severeClimateEvents: ['heat', 'flood', 'drought'],
+        pollutionQuality: 0.25,
+        natureCoverage: 0.15
+      }
+    });
+    expect(climateDamaged.residential).toBeLessThan(healthy.residential);
+    expect(climateDamaged.residential).toBeLessThan(0);
+  });
+
+  it('rewards urban nature and clean surroundings independently of weather', () => {
+    const greenCity = calculateMonthlyCityPressureModifiers(favourable);
+    const pollutedConcreteCity = calculateMonthlyCityPressureModifiers({
+      ...favourable,
+      urbanWellbeing: { climateIndex: 0, severeClimateEvents: [], pollutionQuality: 0.1, natureCoverage: 0.05 }
+    });
+    expect(greenCity.residential).toBeGreaterThan(pollutedConcreteCity.residential);
+  });
+
   it('uses a progressive tax burden rather than a linear tax penalty', () => {
     const atFive = calculateMonthlyCityPressureModifiers({
       ...favourable, residential: { ...favourable.residential, taxRate: 5 }
@@ -95,8 +121,8 @@ describe('monthly city attractiveness', () => {
     const first = calculateMonthlyCityPressureModifiers(favourable);
     const second = calculateMonthlyCityPressureModifiers(favourable, first);
     expect(second.residential).toBeGreaterThan(first.residential);
-    expect(second.residential).toBeLessThanOrEqual(300);
-    expect(second.commercial).toBeLessThanOrEqual(300);
+    expect(second.residential).toBeLessThanOrEqual(220);
+    expect(second.commercial).toBeLessThanOrEqual(220);
   });
 
   it('lets the annual political choices alter sector attractiveness', () => {
@@ -117,7 +143,7 @@ describe('monthly city attractiveness', () => {
   it('adds modifiers to the native pressures without exceeding Micropolis bounds', () => {
     const values = applyMonthlyCityPressureModifiers(
       { residential: 1450, commercial: -1490, industrial: 0, agricultural: 0 },
-      { residential: 300, commercial: -300, industrial: 100, agricultural: -100 }
+      { residential: 220, commercial: -220, industrial: 100, agricultural: -100 }
     );
     expect(values.residentialPressure).toBe(1500);
     expect(values.commercialPressure).toBe(-1500);
