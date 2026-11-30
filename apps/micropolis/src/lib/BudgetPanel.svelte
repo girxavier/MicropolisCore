@@ -1,6 +1,6 @@
 <script lang="ts">
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
-  import { loadScenarioData, saveScenarioData, scheduleAnnualBudget } from '$lib/smcity/scenarioData';
+  import { isBudgetPreparationMonth, loadScenarioData, saveScenarioData, scheduleAnnualBudget } from '$lib/smcity/scenarioData';
 
   let tax = $state(7);
   let roads = $state(100);
@@ -16,7 +16,7 @@
   let mobilityPolicy = $state<'public'|'balanced'|'road'>('balanced');
 
   const engine = $derived(micropolisReactive.attachedSimulator?.micropolis);
-  const editable = $derived(micropolisReactive.cityMonth === 10 || micropolisReactive.cityMonth === 11);
+  const editable = $derived(isBudgetPreparationMonth(micropolisReactive.cityMonth));
   const scenarioId = $derived(micropolisReactive.cityFileName || micropolisReactive.cityName || 'default');
   const storageKey = $derived('smcity:annual-budget:v2:' + scenarioId.trim().replace(/\\/g, '/').split('/').pop()?.replace(/\.cty$/i, '').toLowerCase());
   const targetYear = $derived(micropolisReactive.cityYear + 1);
