@@ -1,7 +1,9 @@
 import type { EditingTool, MainModule } from '../types/micropolisengine.d.js';
+import { civicFacilityCatalog } from './smcity/civicFacilities';
 
 export type AgriculturalFarmToolType = 'mar' | 'ele' | 'cer' | 'vit';
 export type AgriculturalFarmToolMode = 'bio' | 'conv';
+export type CivicFacilityToolId = `civic-${string}`;
 export type AgriculturalFarmToolId = `agriculture-${AgriculturalFarmToolType}-${AgriculturalFarmToolMode}-d${1 | 2 | 3 | 4 | 5}`;
 
 export type ToolId =
@@ -30,6 +32,7 @@ export type ToolId =
 	| 'com-building-1' | 'com-building-2' | 'com-building-3' | 'com-building-4' | 'com-building-5'
 	| 'ind-building-1' | 'ind-building-2' | 'ind-building-3' | 'ind-building-4'
 	| 'agriculture'
+	| CivicFacilityToolId
 	| AgriculturalFarmToolId
 	| 'agriculture-maraichage-bio'
 	| 'agriculture-maraichage-bio-d1' | 'agriculture-maraichage-bio-d2' | 'agriculture-maraichage-bio-d3' | 'agriculture-maraichage-bio-d4' | 'agriculture-maraichage-bio-d5'
@@ -103,6 +106,16 @@ export const GAME_TOOL_GROUPS: ToolGroup[] = [
 		],
 	},
 	{
+		id: 'civic-facilities',
+		label: 'Équipements collectifs',
+		tools: civicFacilityCatalog.map((facility) => ({
+			id: `civic-${facility.id.slice(4).toLowerCase().replace(/_/g, '-')}` as CivicFacilityToolId,
+			label: facility.label,
+			shortcut: '—',
+			cost: facility.constructionCost
+		})),
+	},
+	{
 		id: 'major',
 		label: 'Major',
 		tools: [
@@ -171,6 +184,13 @@ export const GAME_TOOL_GROUPS: ToolGroup[] = [
 	},
 ];
 
+/** Map a civic palette entry back to its stable scenario construction ID. */
+export function civicFacilityTypeForTool(id: string): string | null {
+	return civicFacilityCatalog.find((facility) =>
+		`civic-${facility.id.slice(4).toLowerCase().replace(/_/g, '-')}` === id
+	)?.id ?? null;
+}
+
 export const GAME_TOOLS: ToolDef[] = GAME_TOOL_GROUPS.flatMap((g) => g.tools);
 
 export const TOOL_BY_SHORTCUT: Record<string, ToolId> = Object.fromEntries(
@@ -183,6 +203,7 @@ export function toolMenuLabel(tool: ToolDef): string {
 
 export function resolveEditingTool(module: MainModule, id: ToolId): EditingTool {
 	const t = module.EditingTool;
+	if (id.startsWith('civic-')) return t.TOOL_COMMERCIAL;
 	if (id === 'agriculture' || id.startsWith('agriculture-')) return t.TOOL_COMMERCIAL;
 	switch (id) {
 		case 'query':
@@ -340,7 +361,7 @@ export interface ToolFootprint {
  * Multi-tile buildings use engine `buildBuilding` anchor: top-left = center − (1, 1).
  */
 export function toolFootprintAtCenter(centerX: number, centerY: number, id: ToolId): ToolFootprint {
-	const size = TOOL_FOOTPRINT_SIZE[id] ?? (id.startsWith('agriculture-') ? 3 : 1);
+	const size = TOOL_FOOTPRINT_SIZE[id] ?? (id.startsWith('agriculture-') || id.startsWith('civic-') ? 3 : 1);
 	if (size <= 1) {
 		return { x: centerX, y: centerY, w: 1, h: 1 };
 	}
