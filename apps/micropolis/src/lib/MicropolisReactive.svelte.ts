@@ -13,7 +13,7 @@ import type { MicropolisSimulator } from './MicropolisSimulator';
 import { heapU16FromEmscriptenModule } from './wasm/heap';
 import { commandBus } from './CommandBus';
 import { computeAnnualCityClimateIndex, computeMapCellTemperatures, computeMapCityClimateIndex } from './smcity/urbanClimate';
-import { advanceAgriculturalDevelopment, getAnnualClimateIndices, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
+import { advanceAgriculturalDevelopment, changeAgriculturalAssignment, getAnnualClimateIndices, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
 import { resolveConstructionTypeFromTileId } from './smcity/constructionCatalog';
 import {
 	dismissClimatePublication as dismissStoredClimatePublication,
@@ -667,6 +667,23 @@ export const micropolisReactive = {
 		void zoneLockRevision;
 		const center = findZoneLockCenter(x, y);
 		return getScenarioZoneLock(loadScenarioData(cityFileName || attachedSimulator?.micropolis?.cityName || 'default'), center.x, center.y);
+	},
+	getAgriculturalZoneAt(x: number, y: number) {
+		void zoneLockRevision;
+		const center = findZoneLockCenter(x, y);
+		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
+		return loadScenarioData(scenarioId).agriculturalZones?.[`${center.x},${center.y}`] ?? null;
+	},
+	setAgriculturalAssignmentAt(x: number, y: number, specialization: 'MAR' | 'ELE' | 'CER' | 'VIT', productionMode: 'BIO' | 'CONV'): void {
+		const center = findZoneLockCenter(x, y);
+		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
+		const current = loadScenarioData(scenarioId);
+		const next = changeAgriculturalAssignment(current, center.x, center.y, specialization, productionMode);
+		if (next === current) return;
+		saveScenarioData(next);
+		zoneLockRevision++;
+		mapRevision++;
+		refreshCityClimateIndex();
 	},
 	getScenarioConstructionProperties(typeId: string): Record<string, string | number | boolean | null> {
 		void zoneLockRevision;
