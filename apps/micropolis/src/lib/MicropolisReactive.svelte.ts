@@ -109,6 +109,7 @@ let monthlyPressureModifiers = $state<CityPressureModifiers>({ ...ZERO_PRESSURE_
 let appliedPressureModifiers = $state<CityPressureModifiers>({ ...ZERO_PRESSURE_MODIFIERS });
 let latestAgriculturalMonth = $state<MonthlyAgriculturalSimulation | null>(null);
 let civicFacilityNeeds = $state<CivicFacilityNeed[]>([]);
+let budgetVoteNoticeYear = $state<number | null>(null);
 let monthlyCityHistory = $state<Array<{ key: string; year: number; month: number; rPressure: number; cPressure: number; iPressure: number; aPressure: number; rActivity: number; cActivity: number; iActivity: number; population: number; pollution: number; treasury: number; temperature: number | null; climateIndex: number | null; sunshine: number | null; localProductionTonnes: number; importsTonnes: number; productionMAR: number; productionELE: number; productionCER: number; productionVIT: number; harvestDate: string | null }>>([]);
 let statisticsModalRequested = $state(false);
 const MONTHLY_HISTORY_PREFIX = 'smcity:monthly-history:v1:';
@@ -1297,6 +1298,9 @@ export const micropolisReactive = {
 	get statisticsModalRequested() { return statisticsModalRequested; },
 	get statisticsInitialTab() { return statisticsInitialTab; },
 	get annualBudgetNoticeYear() { return cityMonth === 11 ? cityYear : null; },
+	get budgetVoteNoticeYear() { return budgetVoteNoticeYear; },
+	announceBudgetVote(year: number): void { budgetVoteNoticeYear = year; },
+	dismissBudgetVoteNotice(): void { budgetVoteNoticeYear = null; },
 	openStatistics(view: 'statistics' | 'cartography' | 'budget' = 'statistics'): void { statisticsInitialTab = view; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
 	openAnnualBudget(): void { statisticsInitialTab = 'budget'; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
 	refreshBudgetPanel(): void { budgetRevision++; },
