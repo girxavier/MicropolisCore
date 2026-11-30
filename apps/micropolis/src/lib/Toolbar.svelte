@@ -172,6 +172,7 @@
 						title={tool.label} onclick={() => selectTool(tool.id)}>
 						{#if tool.shortcut !== '—'}<span class="tool-key">{tool.shortcut}:</span>{/if}
 						<span class="tool-name">{tool.label}</span>
+						{#if tool.id.startsWith('civic-')}<span class="tool-cost">${tool.cost.toLocaleString('fr-FR')} $</span>{/if}
 					</button>
 				{/each}
 			</details>
@@ -435,6 +436,7 @@
 		color: #ffc840;
 	}
 
+	.tool-cost { color: #e8c47d; font-size: .68rem; font-variant-numeric: tabular-nums; margin-left: auto; }
 	.tool-name {
 		flex: 1 1 auto;
 		text-align: left;
