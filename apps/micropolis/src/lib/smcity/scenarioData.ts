@@ -38,6 +38,8 @@ export interface ScenarioData {
   monthlyClimateIndices: Record<string, number>;
   lockedZones: Record<string, boolean>;
   agriculturalZones: Record<string, AgriculturalZone>;
+  /** Local harvest reserve carried between simulated months, in tonnes. */
+  agriculturalFoodStockTonnes?: number;
   /** Local-market share by crop specialization and development stage; export is the complement. */
   agriculturalMarketOrientations?: AgriculturalMarketOrientations;
 }
@@ -337,6 +339,7 @@ export function loadScenarioData(scenarioId: string): ScenarioData {
       monthlyClimateIndices: parsed.monthlyClimateIndices ?? {},
       lockedZones: parsed.lockedZones ?? {},
       agriculturalZones: parsed.agriculturalZones ?? {},
+      agriculturalFoodStockTonnes: Number.isFinite(parsed.agriculturalFoodStockTonnes) && (parsed.agriculturalFoodStockTonnes ?? 0) >= 0 ? parsed.agriculturalFoodStockTonnes : 0,
       agriculturalMarketOrientations: parsed.agriculturalMarketOrientations ?? {}
     };
   } catch {
