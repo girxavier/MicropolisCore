@@ -75,6 +75,20 @@ describe('SmCity scenario data', () => {
     expect(data.agriculturalZones['20,30'].level).toBe(5);
   });
 
+  it('only expands agricultural parcels when monthly food-market pressure is positive', () => {
+    let data = createEmptyScenarioData('orleans');
+    data = upsertAgriculturalZone(data, {
+      id: '20,30', x: 20, y: 30, level: 1, monthsInStage: 0,
+      specialization: 'MAR', productionMode: 'BIO'
+    });
+    for (let month = 0; month < 12; month += 1) data = advanceAgriculturalDevelopment(data, 0);
+    expect(data.agriculturalZones['20,30'].level).toBe(1);
+    expect(data.agriculturalZones['20,30'].monthsInStage).toBe(12);
+    data = advanceAgriculturalDevelopment(data, 250);
+    expect(data.agriculturalZones['20,30'].level).toBe(2);
+    expect(data.agriculturalZones['20,30'].monthsInStage).toBe(0);
+  });
+
   it('regresses conventional farms at 20 years and once every year thereafter', () => {
     let data = createEmptyScenarioData('orleans');
     data = upsertAgriculturalZone(data, {
