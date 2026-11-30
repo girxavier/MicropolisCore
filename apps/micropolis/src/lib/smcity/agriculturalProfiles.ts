@@ -53,7 +53,7 @@ export const AGRICULTURAL_STAGE_SOIL_INTENSITY: Record<AgriculturalDevelopmentLe
  * BIO livestock is already strongly polluting; conventional livestock is extreme.
  */
 export const AGRICULTURAL_POLLUTION_POINTS: Record<
-  AgriculturalSpecializationId,
+  AgriculturalFarmType,
   Record<AgriculturalProductionMode, Record<AgriculturalDevelopmentLevel, number>>
 > = {
   MAR: {
