@@ -25,6 +25,8 @@ export interface AgriculturalYieldInputs {
   activityAgeMonths?: number;
   /** True while the parcel is recovering after a crop/mode change. */
   soilRecoveryActive?: boolean;
+  /** Query development lock; at D1-D3 it delays soil exhaustion. */
+  developmentLocked?: boolean;
 }
 
 export interface AgriculturalYieldResult extends AgriculturalYieldInputs {
@@ -128,8 +130,14 @@ export function calculateAgriculturalYield(input: AgriculturalYieldInputs): Agri
   const productionTonnes = potentialYieldTonnes * seasonalFactor * rainfallFactor *
     sunshineFactor * temperature.factor * soilFactor * productionModeFactor;
 
+  // A locked D1/D2/D3 parcel gets an additional delay before soil depletion.
+  // The same delay is used by the stage-regression clock in scenarioData.ts.
+  const blockedSoilDelayYears = input.developmentLocked
+    ? ({ 1: 20, 2: 15, 3: 10 } as const)[input.developmentLevel as 1 | 2 | 3] ?? 0
+    : 0;
   const depletionThresholdMonths =
-    AGRICULTURAL_LIFECYCLE_RULES.soilDepletionStartsAfterYears[input.productionMode] * 12;
+    (AGRICULTURAL_LIFECYCLE_RULES.soilDepletionStartsAfterYears[input.productionMode] +
+      blockedSoilDelayYears) * 12;
   const intensity = AGRICULTURAL_STAGE_SOIL_INTENSITY[input.developmentLevel];
   const monthlySoilBalance = input.soilRecoveryActive
     ? AGRICULTURAL_LIFECYCLE_RULES.soilRecoveryPerMonthAfterChange
