@@ -8,9 +8,6 @@
 	const monthLabel = $derived(monthNames[micropolisReactive.cityMonth] ?? 'Mois');
 	const cityLabelValue = $derived(cityLabel(micropolisReactive.cityFileName) || micropolisReactive.cityName || 'Micropolis');
 	const population = $derived(micropolisReactive.populationEstimate);
-	const cityHistory = $derived(micropolisReactive.monthlyCityHistory);
-	const monthlyPopulationChange = $derived(cityHistory.length > 1 ? cityHistory[cityHistory.length - 1].population - cityHistory[cityHistory.length - 2].population : null);
-	const populationChangeLabel = $derived(monthlyPopulationChange === null ? 'En attente du premier relevé' : `${monthlyPopulationChange > 0 ? '+' : ''}${Math.round(monthlyPopulationChange).toLocaleString('fr-FR')} hab.`);
 	const dateLabel = $derived(`${monthLabel} ${micropolisReactive.cityYear}`);
 	const simLabel = $derived(
 		editorModeState.active
@@ -57,10 +54,6 @@
 					<span><b class="c">C</b> {micropolisReactive.demandC}</span>
 					<span><b class="i">I</b> {micropolisReactive.demandI}</span>
 					<span><b class="a">A</b> {micropolisReactive.demandA}</span>
-				</div>
-				<div class="population-monthly" aria-live="polite">
-					<span>ÉVOLUTION DEPUIS LE MOIS PRÉCÉDENT</span>
-					<strong class:positive={monthlyPopulationChange !== null && monthlyPopulationChange > 0} class:negative={monthlyPopulationChange !== null && monthlyPopulationChange < 0}>{populationChangeLabel}</strong>
 				</div>
 				<div class="city-finance">
 					<span>TRÉSORERIE <strong>{editorModeState.active ? 'ÉDITION LIBRE' : `${funds.toLocaleString('fr-FR')} €`}</strong></span>
@@ -144,10 +137,6 @@
 	.pressure-row { display:flex; justify-content:space-between; gap:.45rem; margin-top:.45rem; padding:.25rem .4rem; background:#ffffff09; font-variant-numeric:tabular-nums; }
 	.pressure-row b { margin-right:.15rem; }
 	.r { color:#7ecb87; } .c { color:#78b8f1; } .i { color:#efb16c; } .a { color:#b6d982; }
-	.population-monthly { display:flex; justify-content:space-between; gap:.4rem; margin-top:.4rem; padding:.3rem .4rem; background:#ffffff0b; color:#aebed0; font-size:.66rem; }
-	.population-monthly strong { color:#f1f5fa; font-variant-numeric:tabular-nums; }
-	.population-monthly strong.positive { color:#8ed69a; }
-	.population-monthly strong.negative { color:#f18a82; }
 	.city-finance { display:grid; grid-template-columns:1fr 1fr; gap:.25rem .65rem; margin-top:.45rem; color:#aebed0; font-size:.67rem; }
 	.city-finance span { display:flex; justify-content:space-between; gap:.3rem; }
 	.city-finance strong { color:#f1f5fa; text-align:right; font-variant-numeric:tabular-nums; }
