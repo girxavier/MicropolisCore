@@ -236,7 +236,7 @@ export function advanceAgriculturalDevelopment(data: ScenarioData): ScenarioData
     const ageYears = Math.floor(activityAgeMonths / 12);
     const regressionThreshold = AGRICULTURAL_LIFECYCLE_RULES.firstStageRegressionAfterYears[zone.productionMode];
     const lastRegressionYear = zone.lastStageRegressionAgeYears ?? 0;
-    const shouldRegress = ageYears >= regressionThreshold && ageYears > lastRegressionYear &&
+    const shouldRegress = zone.level > 0 && ageYears >= regressionThreshold && ageYears > lastRegressionYear &&
       (ageYears - regressionThreshold) % AGRICULTURAL_LIFECYCLE_RULES.stageRegressionIntervalYears === 0;
     const recoveringFertility = zone.soilRecoveryActive
       ? Math.min(1, (zone.soilFertility ?? 1) + AGRICULTURAL_LIFECYCLE_RULES.soilRecoveryPerMonthAfterChange)
