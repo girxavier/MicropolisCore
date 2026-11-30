@@ -45,7 +45,7 @@
   }
 
   $effect(() => {
-    if (open && engine) loadDraft();
+    if (open && engine) { tab = 'budget'; loadDraft(); }
   });
 
   function persist() {
