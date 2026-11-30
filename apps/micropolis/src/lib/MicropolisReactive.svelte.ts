@@ -1041,6 +1041,11 @@ export const micropolisReactive = {
 			syncFromEngine();
 			budgetModalRequested = false;
 		},
+		applyBudget(): void {
+			requireMicropolis().applyBudget();
+			syncFromEngine();
+			budgetModalRequested = false;
+		},
 		setAutoBudget(enabled: boolean): void {
 			requireMicropolis().setAutoBudget(enabled);
 			syncFromEngine();
