@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
+  import BudgetPanel from '$lib/BudgetPanel.svelte';
 
-  let tab = $state<'statistics'|'cartography'>('statistics');
+  let tab = $state<'statistics'|'cartography'|'budget'>('statistics');
   let selected = $state<Record<string, boolean>>({
     r: true, c: true, i: true, a: true, population: false,
     pollution: false, treasury: false, temperature: false,
@@ -27,6 +28,8 @@
   ] as const;
 
   const open = $derived(micropolisReactive.statisticsModalRequested);
+  const initialTab = $derived(micropolisReactive.statisticsInitialTab);
+  $effect(() => { if (open) tab = initialTab; });
   const rows = $derived(micropolisReactive.monthlyCityHistory);
   const mapField = $derived.by(() => { void micropolisReactive.mapRevision; return micropolisReactive.localClimateTemperatures; });
   const pollutionField = $derived.by(() => { void micropolisReactive.mapRevision; return micropolisReactive.attachedSimulator?.micropolis?.getPollutionMap?.() ?? null; });
@@ -119,6 +122,7 @@
     <nav class="tabs">
       <button class:active={tab==='statistics'} onclick={() => tab='statistics'}>Statistiques · 12 mois</button>
       <button class:active={tab==='cartography'} onclick={() => tab='cartography'}>Cartographie</button>
+      <button class:active={tab==='budget'} onclick={() => tab='budget'}>Budget</button>
     </nav>
     {#if tab === 'statistics'}
       <div class="stats-body">
@@ -167,7 +171,7 @@
           {/if}
         </div>
       </div>
-    {:else}
+    {:else if tab === 'cartography'}
       <div class="map-body">
         <h3>Cartes thématiques de la ville</h3>
         <div class="map-switch">
@@ -182,6 +186,8 @@
         </div>
         <div class="map-class-note">Échelle discrète en 9 classes pour renforcer les contrastes.</div>
       </div>
+    {:else}
+      <BudgetPanel />
     {/if}
     <footer><span>Historique mensuel · 12 derniers mois · données détaillées réservées à cette fenêtre</span><button onclick={close}>Fermer</button></footer>
   </div>
