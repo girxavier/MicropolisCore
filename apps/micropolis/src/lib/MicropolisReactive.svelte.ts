@@ -1250,9 +1250,6 @@ export const micropolisReactive = {
 		mapPanHandler = handler;
 	},
 
-	voteAnnualBudget(): void {
-		// The engine's current budget remains untouched. The approved proposal
-		// is stored in scenario data and applied by updateDate in January.
 	clearZoneStatus(): void {
 		zoneStatus = { visible: false };
 	},
