@@ -362,9 +362,9 @@ export function advanceAgriculturalDevelopment(
     const blockedSoilDelayYears = locked
       ? ({ 1: 20, 2: 15, 3: 10 } as const)[zone.level as 1 | 2 | 3] ?? 0
       : 0;
-    const regressionThreshold =
-      AGRICULTURAL_LIFECYCLE_RULES.firstStageRegressionAfterYears[zone.productionMode] +
-      blockedSoilDelayYears;
+    const regressionThreshold = zone.productionMode === null
+      ? Number.POSITIVE_INFINITY
+      : AGRICULTURAL_LIFECYCLE_RULES.firstStageRegressionAfterYears[zone.productionMode] + blockedSoilDelayYears;
     const lastRegressionYear = zone.lastStageRegressionAgeYears ?? 0;
     const shouldRegress = zone.level > 0 && ageYears >= regressionThreshold && ageYears > lastRegressionYear &&
       (ageYears - regressionThreshold) % AGRICULTURAL_LIFECYCLE_RULES.stageRegressionIntervalYears === 0;
