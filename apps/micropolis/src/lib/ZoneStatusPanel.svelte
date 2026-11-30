@@ -7,7 +7,7 @@
 	const queryActive = $derived(toolState.activeToolId === 'query');
 	const zoneLocked = $derived(zs.visible ? micropolisReactive.isZoneLockedAt(zs.x, zs.y) : false);
 	const typeProperties = $derived(zs.visible && zs.constructionTypeId ? micropolisReactive.getScenarioConstructionProperties(zs.constructionTypeId) : {});
-	const canEditType = $derived(!!zs.visible && !!zs.constructionTypeId);
+	const canEditType = $derived(!!zs.visible && !!zs.constructionTypeId && zs.constructionTypeId !== 'A.ZONE.D0');
 	const canLockZone = $derived(zs.visible && micropolisReactive.isZoneLockableAt(zs.x, zs.y));
 	const isAgriculturalParcel = $derived(!!zs.visible && !!zs.constructionTypeId?.startsWith('A.'));
 	const agriculturalZone = $derived(zs.visible ? micropolisReactive.getAgriculturalZoneAt(zs.x, zs.y) : null);
@@ -68,21 +68,26 @@
 			{/if}
 			{#if isAgriculturalParcel && agriculturalZone}
 				<div class="type-editor agricultural-editor" aria-label="Paramètres de la parcelle agricole">
-					<strong>Exploitation agricole · modification = reprise en D1</strong>
-					<label>Type
-						<select value={agriculturalZone.specialization} onchange={setAgriculturalType}>
-							<option value="MAR">Maraîchage</option>
-							<option value="ELE">Élevage</option>
-							<option value="CER">Céréales</option>
-							<option value="VIT">Vigne</option>
-						</select>
-					</label>
-					<label>Production
-						<select value={agriculturalZone.productionMode} onchange={setAgriculturalMode}>
-							<option value="BIO">Biologique</option>
-							<option value="CONV">Conventionnelle</option>
-						</select>
-					</label>
+					{#if agriculturalZone.specialization === null || agriculturalZone.productionMode === null}
+						<strong>Zone A · D0</strong>
+						<p>Terrain agricole réservé. Sa spécialité et son mode de production seront tirés au sort lors de son premier développement, selon les besoins du marché alimentaire.</p>
+					{:else}
+						<strong>Exploitation agricole · modification = reprise en D1</strong>
+						<label>Type
+							<select value={agriculturalZone.specialization} onchange={setAgriculturalType}>
+								<option value="MAR">Maraîchage</option>
+								<option value="ELE">Élevage</option>
+								<option value="CER">Céréales</option>
+								<option value="VIT">Vigne</option>
+							</select>
+						</label>
+						<label>Production
+							<select value={agriculturalZone.productionMode} onchange={setAgriculturalMode}>
+								<option value="BIO">Biologique</option>
+								<option value="CONV">Conventionnelle</option>
+							</select>
+						</label>
+					{/if}
                     <div class="farm-production">
                         <span>Production du mois : <strong>{(agriculturalZone.lastMonthlyProductionTonnes ?? 0).toFixed(2)} t</strong></span>
                         <span>Production cumulée : <strong>{(agriculturalZone.cumulativeProductionTonnes ?? 0).toFixed(2)} t</strong></span>
