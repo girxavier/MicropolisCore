@@ -44,7 +44,7 @@
     applyTax();
     applyFunding();
     micropolisReactive.poke.setAutoBudget(false);
-    micropolisReactive.poke.doBudget();
+    micropolisReactive.poke.applyBudget();
   }
 </script>
 
