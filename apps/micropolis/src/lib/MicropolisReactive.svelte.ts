@@ -681,6 +681,9 @@ export const micropolisReactive = {
 		const next = changeAgriculturalAssignment(current, center.x, center.y, specialization, productionMode);
 		if (next === current) return;
 		saveScenarioData(next);
+		if (zoneStatus.visible) {
+			zoneStatus = { ...zoneStatus, constructionTypeId: `A.${specialization}.D1.${productionMode}` };
+		}
 		zoneLockRevision++;
 		mapRevision++;
 		refreshCityClimateIndex();
