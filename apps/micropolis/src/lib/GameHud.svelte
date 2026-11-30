@@ -73,6 +73,9 @@
             <span>RÉCOLTE LOCALE</span><strong>{micropolisReactive.latestAgriculturalMonth.foodBalance.localProductionTonnes.toFixed(1)} t</strong>
             <span>IMPORTATIONS</span><strong>{micropolisReactive.latestAgriculturalMonth.foodBalance.importsRequiredTonnes.toFixed(1)} t</strong>
             <span>STOCK FIN DE MOIS</span><strong>{micropolisReactive.latestAgriculturalMonth.closingFoodStockTonnes.toFixed(1)} t</strong>
+            <span>MARAÎCHAGE / ÉLEVAGE</span><strong>{micropolisReactive.latestAgriculturalMonth.productionTonnesByType.MAR.toFixed(1)} / {micropolisReactive.latestAgriculturalMonth.productionTonnesByType.ELE.toFixed(1)} t</strong>
+            <span>CÉRÉALES / VIGNE</span><strong>{micropolisReactive.latestAgriculturalMonth.productionTonnesByType.CER.toFixed(1)} / {micropolisReactive.latestAgriculturalMonth.productionTonnesByType.VIT.toFixed(1)} t</strong>
+            <span>DERNIÈRE RÉCOLTE</span><strong>{micropolisReactive.latestAgriculturalMonth.harvestDate ?? '—'}</strong>
         </div>
     {/if}
     <div class="hud-row hud-city-climate-index" aria-label="Indice climat de la carte">
