@@ -23,6 +23,16 @@ export interface MonthlyCityClimate {
 export interface CityAttractivenessInputs {
   climate: MonthlyCityClimate;
   policy?: MunicipalPolicy;
+  urbanWellbeing: {
+    /** City-wide climate index: positive values warm the city, negative values cool it. */
+    climateIndex: number;
+    /** Number of currently active severe weather events, weighted by event type. */
+    severeClimateEvents: Array<'heat' | 'warm-night' | 'cold' | 'rain' | 'flood' | 'snow' | 'snow-traffic' | 'drought'>;
+    /** 0 = heavily polluted, 1 = clean air and surroundings. */
+    pollutionQuality: number;
+    /** Share of urban space with trees, forest, parks and other green land, 0..1. */
+    natureCoverage: number;
+  };
   residential: {
     /** Actual public-service coverage and operating quality, normalized to 0..1. */
     publicServicesQuality: number;
@@ -70,7 +80,7 @@ export const CITY_ATTRACTIVENESS_RULES = {
   /** Slow monthly response: 12% of the new signal, 88% retained from last month. */
   monthlyResponse: 0.12,
   /** R rewards both public and commercial services; taxes are judged against what residents receive. */
-  residentialWeights: { services: 0.28, commercialServices: 0.22, housing: 0.14, fiscalServiceBalance: 0.20, climate: 0.16 },
+  residentialWeights: { services: 0.25, commercialServices: 0.20, housing: 0.12, fiscalServiceBalance: 0.17, climate: 0.08, urbanWellbeing: 0.18 },
   /** C: customers and access lead; local and imported goods both supply shops. */
   commercialWeights: { population: 0.30, access: 0.25, localGoods: 0.20, imports: 0.10, climate: 0.15 },
   /** I: available workers and market access are the strongest location signals. */
@@ -159,6 +169,31 @@ export function calculateMonthlyCityPressureModifiers(
   if (!Number.isFinite(input.residential.taxRate) || input.residential.taxRate < 0 || input.residential.taxRate > 20) {
     throw new RangeError('taxRate must be between 0 and 20');
   }
+  // Urban wellbeing is a distinct third pillar: the long-term city climate
+  // index, recent severe events, air quality and green-space coverage.
+  if (!Number.isFinite(input.urbanWellbeing.climateIndex)) throw new RangeError('climateIndex must be finite');
+  const climateIndex = input.urbanWellbeing.climateIndex;
+  // A moderate positive city index is already a warming signal; both strong
+  // warming and strong cooling reduce comfort, with greater sensitivity to heat.
+  const climateStress = clamp(
+    Math.max(0, climateIndex - 5) / 55 + Math.max(0, -climateIndex - 25) / 100,
+    0, 1
+  );
+  const eventPenalty: Record<(typeof input.urbanWellbeing.severeClimateEvents)[number], number> = {
+    heat: 0.12, 'warm-night': 0.07, cold: 0.07, rain: 0.025,
+    flood: 0.18, snow: 0.035, 'snow-traffic': 0.08, drought: 0.10
+  };
+  const eventStress = clamp(input.urbanWellbeing.severeClimateEvents.reduce(
+    (total, kind) => total + eventPenalty[kind], 0
+  ), 0, 0.65);
+  const climateComfort = 1 - climateStress;
+  const pollutionQuality = suitability(input.urbanWellbeing.pollutionQuality, 'pollutionQuality');
+  const natureCoverage = suitability(input.urbanWellbeing.natureCoverage, 'natureCoverage');
+  const urbanWellbeingScore = clamp(
+    climateComfort * 0.55 + pollutionQuality * 0.25 + natureCoverage * 0.20 - eventStress,
+    0, 1
+  );
+
   const publicServicesQuality = suitability(input.residential.publicServicesQuality, 'publicServicesQuality');
   const commercialServicesQuality = suitability(input.residential.commercialServicesQuality, 'commercialServicesQuality');
   const serviceHealth = publicServicesQuality * 0.55 + commercialServicesQuality * 0.45;
@@ -172,7 +207,8 @@ export function calculateMonthlyCityPressureModifiers(
       [commercialServicesQuality, r.commercialServices],
       [suitability(clamp(input.residential.housingAffordability + housingBonus, 0, 1), 'housingAffordability'), r.housing],
       [fiscalServiceBalance, r.fiscalServiceBalance],
-      [climate.residential, r.climate]
+      [climate.residential, r.climate],
+      [urbanWellbeingScore, r.urbanWellbeing]
     ]),
     commercial: weightedScore([
       [suitability(input.commercial.populationDemand, 'populationDemand'), c.population],
