@@ -15,6 +15,8 @@
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
       if (saved) { tax = saved.tax ?? tax; roads = saved.roads ?? roads; fire = saved.fire ?? fire; police = saved.police ?? police; }
+      else tax = engine?.cityTax ?? tax;
+      autoBudget = engine?.autoBudget ?? true;
     } catch { /* use initial values */ }
     loaded = true;
   });
