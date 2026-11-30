@@ -229,6 +229,28 @@ function applyScenarioZoneLocks(data: ReturnType<typeof loadScenarioData>): void
 	zoneLockRevision++;
 }
 
+/** Merge scenario-managed custom facilities with native Micropolis civic buildings. */
+function getCivicFacilityPlacements(data: ReturnType<typeof loadScenarioData>) {
+	const placements = Object.values(data.civicFacilities ?? {});
+	const known = new Set(placements.map((facility) => `${facility.x},${facility.y}`));
+	const map = attachedSimulator?.mapData;
+	const module = attachedSimulator?.micropolisengine;
+	if (!map || !module) return placements;
+	const zoneBit = module.MapTileBits.ZONEBIT.value;
+	for (let x = 0; x < module.WORLD_W; x++) {
+		for (let y = 0; y < module.WORLD_H; y++) {
+			const tile = map[x * module.WORLD_H + y] ?? 0;
+			if ((tile & zoneBit) === 0) continue;
+			const typeId = resolveConstructionTypeFromTileId(tile);
+			const key = `${x},${y}`;
+			if (typeId?.startsWith('CIV.') && !known.has(key)) {
+				placements.push({ id: `native:${key}`, typeId, x, y });
+			}
+		}
+	}
+	return placements;
+}
+
 function refreshLocalClimateTemperatureField(): void {
 	const simulator = attachedSimulator;
 	if (!simulator?.mapData || simulator.mapData.length !== 12000) return;
@@ -501,12 +523,12 @@ class MicropolisReactiveCallback {
 				(total, facility) => total + (getCivicFacilitySpec(facility.typeId)?.annualMaintenanceCost ?? 0) / 12,
 				0
 			);
-			if (monthlyCivicMaintenance > 0) engine.setFunds(engine.totalFunds - monthlyCivicMaintenance);
+			if (monthlyCivicMaintenance > 0) { engine.setFunds(engine.totalFunds - monthlyCivicMaintenance); totalFunds = engine.totalFunds; }
 		}
 		const currentPopulation = engine
 			? Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20)
 			: cityPop;
-		civicFacilityNeeds = assessCivicFacilityNeeds(currentPopulation, Object.values(scenario.civicFacilities ?? {}));
+		civicFacilityNeeds = assessCivicFacilityNeeds(currentPopulation, getCivicFacilityPlacements(scenario));
 		// December carries a highlighted, actionable announcement in the message
 		// strip. It opens the permanent Budget tab without interrupting simulation.
 		// A December vote is only a pending decision. It is committed at the
@@ -613,7 +635,7 @@ class MicropolisReactiveCallback {
 			const leisureCoverage = bounded(engine.stadiumPop / Math.max(1, population * 0.08));
 			// Civic buildings are a real quality-of-life service, not just map decoration.
 			// Their weighted coverage feeds residential attractiveness as they are built.
-			const civicWellbeing = calculateCivicWellbeing(population, Object.values(scenario.civicFacilities ?? {}));
+			const civicWellbeing = calculateCivicWellbeing(population, getCivicFacilityPlacements(scenario));
 			const publicServicesQuality = (policeQuality + fireQuality + cultureCoverage + leisureCoverage + civicWellbeing) / 5;
 			const pressureInputs: CityAttractivenessInputs = {
 				policy: scenario.municipalPolicy,
