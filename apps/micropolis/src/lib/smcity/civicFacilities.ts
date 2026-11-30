@@ -77,8 +77,8 @@ export function assessCivicFacilityNeeds(
       typeId: facility.id, label: facility.label, existing, expected, missing,
       constructionCost: facility.constructionCost, annualMaintenanceCost: facility.annualMaintenanceCost,
       message: missing === 1
-        ? `Les habitants réclament cet équipement : ${facility.label.toLowerCase()}.`
-        : `Les habitants réclament ${missing} équipements supplémentaires : ${facility.label.toLowerCase()}.`,
+        ? `Les habitants réclament la création de l'équipement suivant : ${facility.label.toLowerCase()}.`
+        : `Les habitants réclament ${missing} équipements de type ${facility.label.toLowerCase()}.`,
       priority: facility.priority
     }];
   }).sort((a, b) => a.priority - b.priority);
