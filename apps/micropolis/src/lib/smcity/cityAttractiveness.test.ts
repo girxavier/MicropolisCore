@@ -49,11 +49,13 @@ describe('monthly city attractiveness', () => {
     });
     const highTaxPoorServices = calculateMonthlyCityPressureModifiers({
       ...favourable,
-      residential: { ...favourable.residential, taxRate: 15, publicServicesQuality: 0.15, commercialServicesQuality: 0.15 }
+      residential: { ...favourable.residential, taxRate: 15, publicServicesQuality: 0.15, commercialServicesQuality: 0.15 },
+      urbanWellbeing: { climateIndex: 65, severeClimateEvents: ['heat', 'flood', 'drought'], pollutionQuality: 0.15, natureCoverage: 0.15 }
     });
     const lowTaxPoorServices = calculateMonthlyCityPressureModifiers({
       ...favourable,
-      residential: { ...favourable.residential, taxRate: 5, publicServicesQuality: 0.15, commercialServicesQuality: 0.15 }
+      residential: { ...favourable.residential, taxRate: 5, publicServicesQuality: 0.15, commercialServicesQuality: 0.15 },
+      urbanWellbeing: { climateIndex: 65, severeClimateEvents: ['heat', 'flood', 'drought'], pollutionQuality: 0.15, natureCoverage: 0.15 }
     });
 
     expect(highTaxWellServed.residential).toBeGreaterThan(highTaxPoorServices.residential);
