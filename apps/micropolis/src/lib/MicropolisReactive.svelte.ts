@@ -670,7 +670,25 @@ class MicropolisReactiveCallback {
 			const commercialDensity = bounded((engine.comPop * 8) / Math.max(1, population * 0.12));
 			const foodSupplyCoverage = bounded((localProduction + importedFood) / Math.max(1, foodNeedTonnes));
 			const commercialServicesQuality = bounded(commercialDensity * 0.55 + foodSupplyCoverage * 0.45);
+			// The third residential signal measures the lived urban environment:
+			// long-term city climate, confirmed severe weather events, pollution
+			// and the actual share of green land visible on the map.
+			let greenTiles = 0;
+			if (map) {
+				for (let index = 0; index < map.length; index += 1) {
+					const typeId = resolveConstructionTypeFromTileId(map[index]);
+					if (typeId === 'LAND.TREE' || typeId === 'LAND.FOREST' || typeId === 'LAND.PARK') greenTiles += 1;
+				}
+			}
+			const natureCoverage = bounded(greenTiles / Math.max(1, map?.length ?? 12000) / 0.18);
+			const climateEvents = loadClimatePublicationState(scenarioId).activeEvents;
 			const pressureInputs: CityAttractivenessInputs = {
+				urbanWellbeing: {
+					climateIndex: cityClimateIndex ?? 0,
+					severeClimateEvents: climateEvents.map(event => event.kind),
+					pollutionQuality: 1 - bounded(engine.pollutionAverage / 255),
+					natureCoverage
+				},
 				policy: scenario.municipalPolicy,
 				climate: {
 					minimumTemperatureC: monthlyMinimum,
