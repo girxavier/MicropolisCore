@@ -49,9 +49,6 @@
 						{/each}
 					</select>
 				</label>
-				<div class="city-population">
-					<span>POPULATION</span><strong>{Math.round(population).toLocaleString('fr-FR')} habitants</strong>
-				</div>
 				<div class="pressure-row" aria-label="Indices de pression">
 					<span><b class="r">R</b> {micropolisReactive.demandR}</span>
 					<span><b class="c">C</b> {micropolisReactive.demandC}</span>
