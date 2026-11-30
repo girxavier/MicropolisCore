@@ -418,7 +418,7 @@ export function advanceAgriculturalDevelopment(
     const nextMonthsInStage = locked ? zone.monthsInStage : nextLevel !== zone.level ? 0 : elapsed;
     // The first successful growth of an anonymous Zone A reveals its crop and
     // BIO/conventional mode. Later stage changes keep that established identity.
-    const firstAssignment = zone.level === 0 && nextLevel === 1
+    const firstAssignment = zone.level === 0 && zone.specialization === null && zone.productionMode === null && nextLevel === 1
       ? createRandomAgriculturalZone(zone.x, zone.y, random)
       : null;
     agriculturalZones[key] = {
