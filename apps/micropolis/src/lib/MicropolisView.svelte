@@ -10,7 +10,6 @@
   import MessageOverlay from '$lib/MessageOverlay.svelte';
   import ZoneStatusPanel from '$lib/ZoneStatusPanel.svelte';
   import ScenarioEditorPanel from '$lib/ScenarioEditorPanel.svelte';
-  import BudgetModal from '$lib/BudgetModal.svelte';
   import StatisticsModal from '$lib/StatisticsModal.svelte';
   import SoftwareSpriteLayer from '$lib/sprites/SoftwareSpriteLayer.svelte';
   import { triggerSkywriting, toggleSkywritingPilot } from '$lib/sprites/plugins/skywriting/SkywritingPlugin.svelte';
@@ -122,7 +121,6 @@
       <GameHud />
       <ZoneStatusPanel />
       <ScenarioEditorPanel />
-      <BudgetModal />
       <StatisticsModal />
       <HelpModal />
     </div>
