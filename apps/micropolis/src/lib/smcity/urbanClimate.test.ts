@@ -89,6 +89,19 @@ describe('logarithmic city-wide climate transform', () => {
 		expect(transformRawCityClimateScore(1600000)).toBeGreaterThan(150);
 	});
 
+	it('keeps the crop climate footprint when a known farm has regressed to D0', () => {
+		const tiles = new Uint16Array(12000);
+		const scenario = {
+			schemaVersion: 1 as const, scenarioId: 'test', updatedAt: '',
+			constructionTypes: {}, monthlyClimateIndices: {}, lockedZones: {},
+			agriculturalZones: {
+				'10,10': { id: '10,10', x: 10, y: 10, level: 0, monthsInStage: 0, specialization: 'MAR' as const, productionMode: 'BIO' as const }
+			}
+		};
+		const field = computeMapCellClimateIndices(tiles, scenario);
+		expect(field[10 * 100 + 10]).toBe(-25);
+	});
+
 	it('includes the 3x3 organic market-gardening footprint in both climate fields', () => {
 		const tiles = new Uint16Array(12000);
 		const scenario = {
