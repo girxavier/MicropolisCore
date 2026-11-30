@@ -3,8 +3,8 @@ import { calculateReferenceStartingFunds, isReferenceCityFile } from './starting
 
 describe('reference city starting budget', () => {
   it('uses the 2% tax formula with the medium difficulty multiplier', () => {
-    // (12,000 × 50 / 120) × 2 × 1.2 = 60,000.
-    expect(calculateReferenceStartingFunds(12_000, 50)).toBe(60_000);
+    // (12,000 × 50 / 120) × 2 × 1.2 = 12,000.
+    expect(calculateReferenceStartingFunds(12_000, 50)).toBe(12_000);
   });
 
   it('preserves the engine integer division before applying the tax rate', () => {
