@@ -108,7 +108,7 @@ let monthlyCityHistory = $state<Array<{ key: string; year: number; month: number
 let statisticsModalRequested = $state(false);
 const MONTHLY_HISTORY_PREFIX = 'smcity:monthly-history:v1:';
 function cityHistoryKey(id: string): string {
-	return MONTHLY_HISTORY_PREFIX + id.trim().replace(/\\\\/g, '/').split('/').pop()?.replace(/\\.cty$/i, '').toLowerCase();
+	return MONTHLY_HISTORY_PREFIX + id.trim().replace(/\\/g, '/').split('/').pop()?.replace(/\.cty$/i, '').toLowerCase();
 }
 function loadCityHistory(id: string) {
 	if (typeof localStorage === 'undefined') return [];
