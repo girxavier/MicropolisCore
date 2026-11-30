@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createEmptyScenarioData,
   createRandomAgriculturalZone,
+  createUndeterminedAgriculturalZone,
   advanceAgriculturalDevelopment,
   changeAgriculturalAssignment,
   upsertAgriculturalZone,
@@ -28,6 +29,30 @@ describe('SmCity scenario data', () => {
     const last = createRandomAgriculturalZone(21, 30, () => 0.999999);
     expect(last).toMatchObject({ level: 1, specialization: 'VIT', productionMode: 'CONV' });
     expect(() => createRandomAgriculturalZone(20, 30, () => 1)).toThrow(RangeError);
+  });
+
+  it('keeps a new Zone A anonymous until market pressure unlocks its first development', () => {
+    let data = createEmptyScenarioData('orleans');
+    const zone = createUndeterminedAgriculturalZone(20, 30);
+    expect(zone).toMatchObject({ level: 0, specialization: null, productionMode: null });
+    data = upsertAgriculturalZone(data, zone);
+    for (let month = 0; month < 11; month += 1) data = advanceAgriculturalDevelopment(data, 0);
+    expect(data.agriculturalZones['20,30']).toMatchObject({
+      level: 0, specialization: null, productionMode: null, monthsInStage: 11
+    });
+    data = advanceAgriculturalDevelopment(data, 250, () => 0);
+    expect(data.agriculturalZones['20,30']).toMatchObject({
+      level: 1, specialization: 'MAR', productionMode: 'BIO', monthsInStage: 0
+    });
+  });
+
+  it('draws the crop and production mode independently and uniformly at first development', () => {
+    let data = createEmptyScenarioData('orleans');
+    data = upsertAgriculturalZone(data, createUndeterminedAgriculturalZone(21, 30));
+    for (let month = 0; month < 12; month += 1) data = advanceAgriculturalDevelopment(data, 250, () => 0.999999);
+    expect(data.agriculturalZones['21,30']).toMatchObject({
+      level: 1, specialization: 'VIT', productionMode: 'CONV'
+    });
   });
 
   it('stores the annual education, culture and leisure allocations in the scenario save data', () => {
