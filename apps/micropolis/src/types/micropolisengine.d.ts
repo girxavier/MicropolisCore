@@ -360,6 +360,9 @@ export interface Micropolis extends ClassHandle {
   roadEffect: number;
   policeEffect: number;
   fireEffect: number;
+  roadPercent: number;
+  policePercent: number;
+  firePercent: number;
   autoGoto: boolean;
   autoBudget: boolean;
   autoBulldoze: boolean;
@@ -426,6 +429,7 @@ export interface Micropolis extends ClassHandle {
   randomlySeedRandom(): void;
   seedRandom(_0: number): void;
   getTile(_0: number, _1: number): number;
+  getPollutionMap(): number[];
   getPowerGrid(_0: number, _1: number): number;
   setTile(_0: number, _1: number, _2: number): void;
   setFunds(_0: number): void;
