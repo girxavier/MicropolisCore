@@ -411,6 +411,7 @@ class MicropolisReactiveCallback {
 
 	showBudgetAndWait(_micropolis: Micropolis | null, _callbackVal: unknown): void {
 		budgetModalRequested = true;
+		attachedSimulator?.setPaused(true);
 		budgetRevision++;
 	}
 
@@ -1152,6 +1153,7 @@ export const micropolisReactive = {
 			requireMicropolis().applyBudget();
 			syncFromEngine();
 			budgetModalRequested = false;
+			attachedSimulator?.setPaused(false);
 		},
 		setAutoBudget(enabled: boolean): void {
 			requireMicropolis().setAutoBudget(enabled);
