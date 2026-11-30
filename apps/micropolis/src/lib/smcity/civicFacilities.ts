@@ -77,7 +77,7 @@ export function assessCivicFacilityNeeds(
       typeId: facility.id, label: facility.label, existing, expected, missing,
       constructionCost: facility.constructionCost, annualMaintenanceCost: facility.annualMaintenanceCost,
       message: missing === 1
-        ? `Les habitants réclament un(e) ${facility.label.toLowerCase()} : cet équipement manque à la ville.`
+        ? `Les habitants réclament cet équipement : ${facility.label.toLowerCase()}.`
         : `Les habitants réclament ${missing} équipements supplémentaires : ${facility.label.toLowerCase()}.`,
       priority: facility.priority
     }];
