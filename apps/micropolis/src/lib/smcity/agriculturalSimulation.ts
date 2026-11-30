@@ -1,5 +1,6 @@
 import type { ScenarioData } from './scenarioData';
 import { calculateAgriculturalFoodBalance, type AgriculturalFoodBalance, type MonthlyFarmProduction } from './agriculturalEconomy';
+import { calculateAgriculturalDemand, type AgriculturalDemandResult } from './agriculturalDemand';
 import {
   advanceAgriculturalSoilFertility,
   calculateAgriculturalYield,
@@ -83,7 +84,7 @@ export function simulateAgriculturalMonth(
     });
   }
 
-  const foodBalance = calculateAgriculturalFoodBalance({
+  const monthlyBalance = calculateAgriculturalFoodBalance({
     population: input.population,
     foodNeedPerResidentTonnesPerMonth: input.foodNeedPerResidentTonnesPerMonth,
     farms,
@@ -91,5 +92,35 @@ export function simulateAgriculturalMonth(
     externalDemandTonnesByType: input.externalDemandTonnesByType
   });
 
-  return { foodBalance, parcelYields, soilFertilityByParcel, totalAgriculturalPollutionPoints };
+  // Seasonal crops arrive as a concentrated harvest. Local-market harvest is
+  // stored, then released to residents across later months instead of vanishing.
+  const openingFoodStockTonnes = input.openingFoodStockTonnes ?? 0;
+  if (!Number.isFinite(openingFoodStockTonnes) || openingFoodStockTonnes < 0) {
+    throw new RangeError('openingFoodStockTonnes must be finite and non-negative');
+  }
+  const localFoodAvailableTonnes = openingFoodStockTonnes + monthlyBalance.localProductionTonnes;
+  const importsRequiredTonnes = Math.max(0, monthlyBalance.foodNeedTonnes - localFoodAvailableTonnes);
+  const localFoodUsedTonnes = Math.min(monthlyBalance.foodNeedTonnes, localFoodAvailableTonnes);
+  const closingFoodStockTonnes = Math.max(0, localFoodAvailableTonnes - localFoodUsedTonnes);
+  const foodBalance: AgriculturalFoodBalance = {
+    ...monthlyBalance,
+    localSupplyTonnes: localFoodAvailableTonnes,
+    importsRequiredTonnes,
+    foodAvailableTonnes: localFoodAvailableTonnes + importsRequiredTonnes,
+    foodDeliveredTonnes: Math.min(monthlyBalance.foodNeedTonnes, localFoodAvailableTonnes + importsRequiredTonnes),
+    unmetFoodNeedTonnes: 0
+  };
+  const agriculturalDemand = calculateAgriculturalDemand({
+    realPopulation: input.population,
+    residentialDemand: input.residentialDemand ?? 0,
+    commercialDemand: input.commercialDemand ?? 0,
+    foodNeedPerResidentTonnesPerMonth: input.foodNeedPerResidentTonnesPerMonth,
+    localFoodProductionTonnes: monthlyBalance.localProductionTonnes,
+    availableFoodStockTonnes: openingFoodStockTonnes
+  });
+
+  return {
+    foodBalance, parcelYields, soilFertilityByParcel, totalAgriculturalPollutionPoints,
+    openingFoodStockTonnes, closingFoodStockTonnes, agriculturalDemand
+  };
 }
