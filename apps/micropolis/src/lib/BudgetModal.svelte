@@ -57,8 +57,8 @@
         <p>Trésorerie actuelle : <strong>{Math.round(micropolisReactive.totalFunds).toLocaleString('fr-FR')} $</strong>. Le taux d'impôt est transmis immédiatement au moteur. Les trois curseurs règlent directement les taux de financement Micropolis (0 à 100 %). Le moteur peut réduire ces taux si les recettes disponibles ne suffisent pas.</p>
         <label class="setting"><span>Impôts locaux <strong>{tax}%</strong></span><input type="range" min="0" max="20" step="1" bind:value={tax} oninput={applyTax}/></label>
         <label class="setting"><span>Routes <strong>{roads}%</strong></span><input type="range" min="0" max="100" step="5" bind:value={roads} oninput={applyFunding}/></label>
-        <label class="setting"><span>Pompiers <strong>{fire}%</strong></span><input type="range" min="0" max="150" step="5" bind:value={fire} oninput={applyFunding}/></label>
-        <label class="setting"><span>Police <strong>{police}%</strong></span><input type="range" min="0" max="150" step="5" bind:value={police} oninput={applyFunding}/></label>
+        <label class="setting"><span>Pompiers <strong>{fire}%</strong></span><input type="range" min="0" max="100" step="5" bind:value={fire} oninput={applyFunding}/></label>
+        <label class="setting"><span>Police <strong>{police}%</strong></span><input type="range" min="0" max="100" step="5" bind:value={police} oninput={applyFunding}/></label>
         <label class="auto"><input type="checkbox" bind:checked={autoBudget} /> Laisser le moteur gérer automatiquement les budgets</label>
         <div class="budget-facts"><span>Effet routes actuel : {engine?.roadEffect ?? '—'}</span><span>Pompiers : {engine?.fireEffect ?? '—'}</span><span>Police : {engine?.policeEffect ?? '—'}</span></div>
       </div>
