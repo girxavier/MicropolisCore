@@ -622,7 +622,7 @@ class MicropolisReactiveCallback {
 				agricultural: {
 					affordableLandAvailability: bounded((emptyLandTiles / 3000) * (1 - landValue)),
 					foodNeedPressure: bounded(foodGap / Math.max(1, foodNeedTonnes)),
-					soilAndWaterQuality
+					soilAndWaterQuality: soilWaterQuality
 				}
 			};
 			const nextModifiers = calculateMonthlyCityPressureModifiers(pressureInputs, monthlyPressureModifiers);
