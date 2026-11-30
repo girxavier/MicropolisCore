@@ -189,7 +189,10 @@ export function calculateMonthlyCityPressureModifiers(
   // Monthly weather and the long-term urban climate both belong to wellbeing.
   // Adaptation policy improves the resident-facing climate score as well as
   // the sector climate scores above; it must not silently bypass residential R.
-  const climateComfort = clamp(1 - climateStress + climateBonus, 0, 1);
+  // Long-term climate stress is independent from this month's policy-adjusted
+  // weather score. Keeping climateBonus only in monthlyWeatherComfort avoids
+  // counting the same adaptation decision twice in the wellbeing pillar.
+  const climateComfort = clamp(1 - climateStress, 0, 1);
   const monthlyWeatherComfort = climate.residential;
   const pollutionQuality = suitability(input.urbanWellbeing.pollutionQuality, 'pollutionQuality');
   const natureCoverage = suitability(input.urbanWellbeing.natureCoverage, 'natureCoverage');
@@ -218,12 +221,16 @@ export function calculateMonthlyCityPressureModifiers(
     [(servicesScore - 0.5) * 2, r.services],
     [(urbanWellbeingScore - 0.5) * 2, r.urbanWellbeing]
   ]);
-  // Employment is a constraint on the response, not a fourth equal pillar:
-  // scarce jobs weaken both attraction and residents' ability to stay.
+  // Employment is a constraint after the three equal pillars, not a fourth
+  // pillar. Scarce jobs limit the city's ability to attract newcomers. They
+  // must not, however, soften a negative balance and thereby hide departures.
   const employmentGate = 0.35 + 0.65 * employmentAvailability;
   const unemploymentPenalty = (1 - employmentAvailability) * 0.20;
+  const employmentAdjustedBalance = residentialBalance >= 0
+    ? residentialBalance * employmentGate
+    : residentialBalance;
   const residentialScore = clamp(
-    0.5 + residentialBalance * employmentGate * 0.5 - unemploymentPenalty,
+    0.5 + employmentAdjustedBalance * 0.5 - unemploymentPenalty,
     0, 1
   );
   const scores = {
