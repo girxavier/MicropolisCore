@@ -18,7 +18,7 @@
   const engine = $derived(micropolisReactive.attachedSimulator?.micropolis);
   const editable = $derived(micropolisReactive.cityMonth === 10 || micropolisReactive.cityMonth === 11);
   const scenarioId = $derived(micropolisReactive.cityFileName || micropolisReactive.cityName || 'default');
-  const storageKey = $derived('smcity:annual-budget:v2:' + scenarioId.trim().replace(/\\\\/g, '/').split('/').pop()?.replace(/\\.cty$/i, '').toLowerCase());
+  const storageKey = $derived('smcity:annual-budget:v2:' + scenarioId.trim().replace(/\\/g, '/').split('/').pop()?.replace(/\.cty$/i, '').toLowerCase());
   const targetYear = $derived(micropolisReactive.cityYear + 1);
   const monthLabel = $derived(micropolisReactive.cityMonth === 10 ? 'novembre' : 'décembre');
 
