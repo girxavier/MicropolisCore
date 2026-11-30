@@ -252,6 +252,7 @@ export function changeAgriculturalAssignment(
         activityAgeMonths: 0,
         lastStageRegressionAgeYears: 0,
         monthsInStage: 0,
+        lastMonthlyProductionTonnes: 0,
         soilRecoveryActive: true
       }
     }
