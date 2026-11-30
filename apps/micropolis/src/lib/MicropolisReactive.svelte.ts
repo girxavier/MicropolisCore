@@ -31,8 +31,6 @@ import {
 // --- Attached simulator (not exported; drives sync + optional actions) ---
 let attachedSimulator = $state<MicropolisSimulator | null>(null);
 
-function editorModeStatePlaceholder(): boolean { return false; }
-
 function requireMicropolis(): Micropolis {
 	const m = attachedSimulator?.micropolis;
 	if (!m) {
@@ -469,7 +467,7 @@ class MicropolisReactiveCallback {
 		// Run the agricultural economy exactly once per real Micropolis month.
 		// The engine's own forecast supplies rainfall/sunshine/temperatures; no synthetic weather is substituted.
 		let agriculturalResult: MonthlyAgriculturalSimulation | null = null;
-		const forecast = engine && climateReady && typeof engine.getClimateForecast === 'function'
+		const forecast = engine && typeof engine.getClimateForecast === 'function'
 			? engine.getClimateForecast(1)[0]
 			: undefined;
 		if (engine && forecast && Object.keys(scenario.agriculturalZones ?? {}).length > 0) {
@@ -1054,7 +1052,7 @@ export const micropolisReactive = {
 	get monthlyCityHistory() { void historyRevision; return monthlyCityHistory; },
 	get statisticsModalRequested() { return statisticsModalRequested; },
 	openStatistics(): void { statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
-	closeStatistics(): void { statisticsModalRequested = false; if (!editorModeStatePlaceholder()) attachedSimulator?.setPaused(false); },
+	closeStatistics(): void { statisticsModalRequested = false; if (!budgetModalRequested) attachedSimulator?.setPaused(false); },
 	get gameLevel() {
 		return gameLevel;
 	},
