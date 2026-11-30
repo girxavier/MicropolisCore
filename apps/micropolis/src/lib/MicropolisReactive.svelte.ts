@@ -1233,7 +1233,7 @@ export const micropolisReactive = {
 	get statisticsInitialTab() { return statisticsInitialTab; },
 	get annualBudgetNoticeYear() { return annualBudgetNoticeYear; },
 	openStatistics(view: 'statistics' | 'cartography' | 'budget' = 'statistics'): void { statisticsInitialTab = view; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
-	openAnnualBudget(): void { this.openStatistics('budget'); },
+	openAnnualBudget(): void { statisticsInitialTab = 'budget'; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
 	refreshBudgetPanel(): void { budgetRevision++; },
 	closeStatistics(): void { statisticsModalRequested = false; attachedSimulator?.setPaused(false); },
 	get gameLevel() {
