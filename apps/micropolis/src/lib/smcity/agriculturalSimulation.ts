@@ -143,7 +143,7 @@ export function simulateAgriculturalMonth(
     foodBalance, parcelYields, soilFertilityByParcel, totalAgriculturalPollutionPoints,
     openingFoodStockTonnes, closingFoodStockTonnes, agriculturalDemand,
     productionTonnesByType,
-    harvestDate: Object.values(harvestDateByParcelId).sort().at(-1) ?? null,
+    harvestDate: [...Object.values(input.scenario.agriculturalZones ?? {}).map(parcel => parcel.lastProductionDate ?? ''), ...Object.values(harvestDateByParcelId)].filter(Boolean).sort().at(-1) ?? null,
     harvestDateByParcelId
   };
 }
