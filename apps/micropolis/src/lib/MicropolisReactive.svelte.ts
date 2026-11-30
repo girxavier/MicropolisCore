@@ -13,7 +13,7 @@ import type { MicropolisSimulator } from './MicropolisSimulator';
 import { heapU16FromEmscriptenModule } from './wasm/heap';
 import { commandBus } from './CommandBus';
 import { computeAnnualCityClimateIndex, computeMapCellTemperatures, computeMapCityClimateIndex } from './smcity/urbanClimate';
-import { advanceAgriculturalDevelopment, changeAgriculturalAssignment, getAnnualClimateIndices, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
+import { advanceAgriculturalDevelopment, changeAgriculturalAssignment, getAnnualClimateIndices, type AgriculturalSpecializationId, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
 import { resolveConstructionTypeFromTileId } from './smcity/constructionCatalog';
 import { simulateAgriculturalMonth, persistAgriculturalMonthResult, type MonthlyAgriculturalSimulation } from './smcity/agriculturalSimulation';
 import { applyMonthlyCityPressureModifiers, calculateMonthlyCityPressureModifiers, type CityAttractivenessInputs, type CityPressureModifiers } from './smcity/cityAttractiveness';
@@ -899,7 +899,7 @@ export const micropolisReactive = {
 		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
 		return loadScenarioData(scenarioId).agriculturalZones?.[`${center.x},${center.y}`] ?? null;
 	},
-	setAgriculturalAssignmentAt(x: number, y: number, specialization: 'MAR' | 'ELE' | 'CER' | 'VIT', productionMode: 'BIO' | 'CONV'): void {
+	setAgriculturalAssignmentAt(x: number, y: number, specialization: AgriculturalSpecializationId, productionMode: 'BIO' | 'CONV'): void {
 		const center = findZoneLockCenter(x, y);
 		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
 		const current = loadScenarioData(scenarioId);
