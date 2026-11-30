@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createEmptyScenarioData,
   advanceAgriculturalDevelopment,
+  changeAgriculturalAssignment,
   upsertAgriculturalZone,
   getScenarioTypeProperties,
   normalizeScenarioId,
@@ -55,6 +56,55 @@ describe('SmCity scenario data', () => {
     expect(data.agriculturalZones['20,30'].monthsInStage).toBe(0);
     for (let month = 0; month < 48; month++) data = advanceAgriculturalDevelopment(data);
     expect(data.agriculturalZones['20,30'].level).toBe(5);
+  });
+
+  it('regresses conventional farms at 20 years and once every year thereafter', () => {
+    let data = createEmptyScenarioData('orleans');
+    data = upsertAgriculturalZone(data, {
+      id: '20,30', x: 20, y: 30, level: 5, monthsInStage: 0,
+      specialization: 'MAR', productionMode: 'CONV', activityAgeMonths: 239
+    });
+    data = advanceAgriculturalDevelopment(data);
+    expect(data.agriculturalZones['20,30'].level).toBe(4);
+    expect(data.agriculturalZones['20,30'].activityAgeMonths).toBe(240);
+    for (let month = 0; month < 11; month += 1) data = advanceAgriculturalDevelopment(data);
+    expect(data.agriculturalZones['20,30'].level).toBe(4);
+    data = advanceAgriculturalDevelopment(data);
+    expect(data.agriculturalZones['20,30'].level).toBe(3);
+    expect(data.agriculturalZones['20,30'].lastStageRegressionAgeYears).toBe(21);
+  });
+
+  it('regresses BIO farms from 30 years, then annually', () => {
+    let data = createEmptyScenarioData('orleans');
+    data = upsertAgriculturalZone(data, {
+      id: '20,30', x: 20, y: 30, level: 5, monthsInStage: 0,
+      specialization: 'MAR', productionMode: 'BIO', activityAgeMonths: 359
+    });
+    data = advanceAgriculturalDevelopment(data);
+    expect(data.agriculturalZones['20,30'].level).toBe(4);
+    expect(data.agriculturalZones['20,30'].activityAgeMonths).toBe(360);
+    for (let month = 0; month < 12; month += 1) data = advanceAgriculturalDevelopment(data);
+    expect(data.agriculturalZones['20,30'].level).toBe(3);
+  });
+
+  it('resets activity age and starts soil recovery when crop or mode changes', () => {
+    let data = createEmptyScenarioData('orleans');
+    data = upsertAgriculturalZone(data, {
+      id: '20,30', x: 20, y: 30, level: 4, monthsInStage: 7,
+      specialization: 'MAR', productionMode: 'CONV',
+      soilFertility: 0.6, activityAgeMonths: 240, lastStageRegressionAgeYears: 20
+    });
+    data = changeAgriculturalAssignment(data, 20, 30, 'ELE', 'BIO');
+    const changed = data.agriculturalZones['20,30'];
+    expect(changed.specialization).toBe('ELE');
+    expect(changed.productionMode).toBe('BIO');
+    expect(changed.activityAgeMonths).toBe(0);
+    expect(changed.lastStageRegressionAgeYears).toBe(0);
+    expect(changed.level).toBe(4);
+    expect(changed.soilFertility).toBe(0.6);
+    expect(changed.soilRecoveryActive).toBe(true);
+    data = advanceAgriculturalDevelopment(data);
+    expect(data.agriculturalZones['20,30'].soilFertility).toBeCloseTo(0.61);
   });
 
   it('prevents an agricultural parcel from advancing while its Query lock is active', () => {
