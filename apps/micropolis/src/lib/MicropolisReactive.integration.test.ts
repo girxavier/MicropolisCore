@@ -31,7 +31,7 @@ describe('micropolisReactive bridge', () => {
 				simulatorLike.mapData = views?.mapData ?? null;
 				simulatorLike.mopData = views?.mopData ?? null;
 			}
-		} as MicropolisSimulator;
+		} as unknown as MicropolisSimulator;
 
 		micropolisReactive.attach(simulatorLike);
 	});
