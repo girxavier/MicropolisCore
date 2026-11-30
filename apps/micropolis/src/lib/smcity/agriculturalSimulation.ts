@@ -19,7 +19,7 @@ export interface ParcelAgronomicConditions {
 }
 
 export interface MonthlyAgriculturalSimulationInput {
-  scenario: Pick<ScenarioData, 'agriculturalZones' | 'agriculturalMarketOrientations'> & Partial<Pick<ScenarioData, 'lockedZones'>>;
+  scenario: Pick<ScenarioData, 'agriculturalZones' | 'agriculturalMarketOrientations'> & Partial<Pick<ScenarioData, 'lockedZones' | 'agriculturalFoodStockTonnes'>>;
   population: number;
   foodNeedPerResidentTonnesPerMonth: number;
   conditionsByParcelId: Record<string, ParcelAgronomicConditions>;
@@ -102,7 +102,7 @@ export function simulateAgriculturalMonth(
 
   // Seasonal crops arrive as a concentrated harvest. Local-market harvest is
   // stored, then released to residents across later months instead of vanishing.
-  const openingFoodStockTonnes = input.openingFoodStockTonnes ?? 0;
+  const openingFoodStockTonnes = input.openingFoodStockTonnes ?? input.scenario.agriculturalFoodStockTonnes ?? 0;
   if (!Number.isFinite(openingFoodStockTonnes) || openingFoodStockTonnes < 0) {
     throw new RangeError('openingFoodStockTonnes must be finite and non-negative');
   }
@@ -130,5 +130,31 @@ export function simulateAgriculturalMonth(
   return {
     foodBalance, parcelYields, soilFertilityByParcel, totalAgriculturalPollutionPoints,
     openingFoodStockTonnes, closingFoodStockTonnes, agriculturalDemand
+  };
+}
+
+/**
+ * Applies the monthly agronomic outputs to scenario data so soil condition and
+ * stored local harvest survive save/load. Call once after the month simulation.
+ */
+export function persistAgriculturalMonthResult(
+  scenario: ScenarioData,
+  result: MonthlyAgriculturalSimulation
+): ScenarioData {
+  const agriculturalZones = { ...scenario.agriculturalZones };
+  for (const [parcelId, fertility] of Object.entries(result.soilFertilityByParcel)) {
+    const parcel = agriculturalZones[parcelId];
+    if (!parcel) continue;
+    agriculturalZones[parcelId] = {
+      ...parcel,
+      soilFertility: fertility,
+      soilRecoveryActive: Boolean(parcel.soilRecoveryActive && fertility < 1)
+    };
+  }
+  return {
+    ...scenario,
+    updatedAt: new Date().toISOString(),
+    agriculturalZones,
+    agriculturalFoodStockTonnes: result.closingFoodStockTonnes
   };
 }
