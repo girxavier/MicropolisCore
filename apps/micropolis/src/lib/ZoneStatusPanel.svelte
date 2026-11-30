@@ -70,7 +70,7 @@
 				<div class="type-editor agricultural-editor" aria-label="Paramètres de la parcelle agricole">
 					{#if agriculturalZone.specialization === null || agriculturalZone.productionMode === null}
 						<strong>Zone A · D0</strong>
-						<p>Terrain agricole réservé. Sa spécialité et son mode de production seront tirés au sort lors de son premier développement, selon les besoins du marché alimentaire.</p>
+						<p>Terrain agricole réservé. Sa spécialité et son mode de production seront tirés au sort lors de son premier développement, lorsque le marché alimentaire déclenchera son évolution.</p>
 					{:else}
 						<strong>Exploitation agricole · modification = reprise en D1</strong>
 						<label>Type
