@@ -16,7 +16,7 @@ import { computeAnnualCityClimateIndex, computeMapCellTemperatures, computeMapCi
 import { advanceAgriculturalDevelopment, changeAgriculturalAssignment, getAnnualClimateIndices, type AgriculturalSpecializationId, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
 import { resolveConstructionTypeFromTileId } from './smcity/constructionCatalog';
 import { simulateAgriculturalMonth, persistAgriculturalMonthResult, type MonthlyAgriculturalSimulation } from './smcity/agriculturalSimulation';
-import { assessCivicFacilityNeeds, type CivicFacilityNeed } from './smcity/civicFacilities';
+import { assessCivicFacilityNeeds, calculateCivicWellbeing, type CivicFacilityNeed } from './smcity/civicFacilities';
 import { applyMonthlyCityPressureModifiers, calculateMonthlyCityPressureModifiers, type CityAttractivenessInputs, type CityPressureModifiers } from './smcity/cityAttractiveness';
 import {
 	dismissClimatePublication as dismissStoredClimatePublication,
@@ -600,7 +600,10 @@ class MicropolisReactiveCallback {
 			const fireQuality = bounded(engine.fireEffect / Math.max(1, module?.MAX_FIRE_STATION_EFFECT ?? engine.fireEffect));
 			const cultureCoverage = bounded(engine.churchPop / Math.max(1, population * 0.05));
 			const leisureCoverage = bounded(engine.stadiumPop / Math.max(1, population * 0.08));
-			const publicServicesQuality = (policeQuality + fireQuality + cultureCoverage + leisureCoverage) / 4;
+			// Civic buildings are a real quality-of-life service, not just map decoration.
+			// Their weighted coverage feeds residential attractiveness as they are built.
+			const civicWellbeing = calculateCivicWellbeing(population, Object.values(scenario.civicFacilities ?? {}));
+			const publicServicesQuality = (policeQuality + fireQuality + cultureCoverage + leisureCoverage + civicWellbeing) / 5;
 			const pressureInputs: CityAttractivenessInputs = {
 				policy: scenario.municipalPolicy,
 				climate: {
