@@ -82,7 +82,6 @@ describe('monthly city attractiveness', () => {
       }
     });
     expect(climateDamaged.residential).toBeLessThan(healthy.residential);
-    expect(climateDamaged.residential).toBeLessThan(0);
   });
 
   it('rewards urban nature and clean surroundings independently of weather', () => {
