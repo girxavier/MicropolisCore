@@ -537,14 +537,94 @@ class MicropolisReactiveCallback {
 			demandA = Math.round(agriculturalResult.agriculturalDemand.agriculturalPressure);
 			latestAgriculturalMonth = agriculturalResult;
 		}
+
+		// Add the monthly SmCity market/climate layer to the native Micropolis
+		// valves. The previous correction is removed before the new smoothed one
+		// is applied, preventing repeated callbacks from compounding the same month.
+		if (engine && forecast) {
+			const module = attachedSimulator?.micropolisengine;
+			const bounded = (value: number) => Math.max(0, Math.min(1, value));
+			const population = Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20);
+			const foodNeedTonnes = agriculturalResult?.foodBalance.foodNeedTonnes ?? population * 0.045;
+			const localProduction = agriculturalResult?.foodBalance.localProductionTonnes ?? 0;
+			const importedFood = agriculturalResult?.foodBalance.importsRequiredTonnes ?? 0;
+			const foodGap = agriculturalResult?.agriculturalDemand.foodGapTonnes ?? foodNeedTonnes;
+			const soilValues = Object.values(scenario.agriculturalZones ?? {}).map(zone => zone.soilFertility ?? 0.75);
+			const soilWaterQuality = soilValues.length
+				? soilValues.reduce((sum, value) => sum + value, 0) / soilValues.length
+				: 0.7;
+			const map = attachedSimulator?.mapData;
+			let emptyLandTiles = 0;
+			if (map && module) {
+				const dirtTile = module.Tiles.DIRT.value;
+				for (let index = 0; index < map.length; index += 1) {
+					if ((map[index] & 1023) === dirtTile) emptyLandTiles += 1;
+				}
+			}
+			const landValue = bounded(engine.landValueAverage / 255);
+			const roadQuality = bounded(engine.roadEffect / Math.max(1, module?.MAX_ROAD_EFFECT ?? engine.roadEffect));
+			const policeQuality = bounded(engine.policeEffect / Math.max(1, module?.MAX_POLICE_STATION_EFFECT ?? engine.policeEffect));
+			const fireQuality = bounded(engine.fireEffect / Math.max(1, module?.MAX_FIRE_STATION_EFFECT ?? engine.fireEffect));
+			const cultureCoverage = bounded(engine.churchPop / Math.max(1, population * 0.05));
+			const leisureCoverage = bounded(engine.stadiumPop / Math.max(1, population * 0.08));
+			const publicServicesQuality = (policeQuality + fireQuality + cultureCoverage + leisureCoverage) / 4;
+			const monthlyMinimum = climateReady ? temperatureMin : Math.min(...forecastWeeks.map(week => week.tmin));
+			const monthlyMaximum = climateReady ? temperatureMax : Math.max(...forecastWeeks.map(week => week.tmax));
+			const pressureInputs: CityAttractivenessInputs = {
+				climate: {
+					minimumTemperatureC: monthlyMinimum,
+					maximumTemperatureC: monthlyMaximum,
+					rainfallMm: monthlyRainfallMm,
+					sunshineHours: monthlySunshineHours
+				},
+				residential: {
+					publicServicesQuality,
+					housingAffordability: 1 - landValue,
+					taxAffordability: 1 - bounded(engine.cityTax / 20)
+				},
+				commercial: {
+					populationDemand: bounded(population / 50000),
+					accessibility: roadQuality,
+					localSupply: bounded(localProduction / Math.max(1, foodNeedTonnes)),
+					importSupply: bounded(importedFood / Math.max(1, foodNeedTonnes))
+				},
+				industrial: {
+					laborAvailability: bounded((engine.resPop / Math.max(1, engine.comPop + engine.indPop)) / 1.5),
+					marketAccess: bounded(engine.externalMarket / 12) * roadQuality,
+					localDemand: bounded((engine.comValve - appliedPressureModifiers.commercial) / 1500)
+				},
+				agricultural: {
+					affordableLandAvailability: bounded((emptyLandTiles / 3000) * (1 - landValue)),
+					foodNeedPressure: bounded(foodGap / Math.max(1, foodNeedTonnes)),
+					soilAndWaterQuality
+				}
+			};
+			const nextModifiers = calculateMonthlyCityPressureModifiers(pressureInputs, monthlyPressureModifiers);
+			const adjusted = applyMonthlyCityPressureModifiers({
+				residential: engine.resValve - appliedPressureModifiers.residential,
+				commercial: engine.comValve - appliedPressureModifiers.commercial,
+				industrial: engine.indValve - appliedPressureModifiers.industrial,
+				agricultural: agriculturalResult?.agriculturalDemand.agriculturalPressure ?? demandA - appliedPressureModifiers.agricultural
+			}, nextModifiers);
+			monthlyPressureModifiers = nextModifiers;
+			appliedPressureModifiers = { ...nextModifiers };
+			engine.resValve = adjusted.residentialPressure;
+			engine.comValve = adjusted.commercialPressure;
+			engine.indValve = adjusted.industrialPressure;
+			demandR = adjusted.residentialPressure;
+			demandC = adjusted.commercialPressure;
+			demandI = adjusted.industrialPressure;
+			demandA = adjusted.agriculturalPressure;
+			scenario = { ...scenario, monthlyPressureModifiers: nextModifiers };
+		}
 		if (typeof localStorage !== 'undefined') saveScenarioData(scenario);
 		if (advanced !== scenarioBeforeAdvance || agriculturalResult) { mapRevision++; zoneLockRevision++; }
 		refreshCityClimateIndex();
 		const current = engine;
 		const key = `${year}-${String(month + 1).padStart(2, '0')}`;
 		const row = {
-			key, year, month, rPressure: current?.resValve ?? demandR, cPressure: current?.comValve ?? demandC,
-			iPressure: current?.indValve ?? demandI, aPressure: demandA,
+			key, year, month, rPressure: demandR, cPressure: demandC,
+			iPressure: demandI, aPressure: demandA,
 			rActivity: current?.resPop ?? 0, cActivity: current?.comPop ?? 0, iActivity: current?.indPop ?? 0,
 			population: current ? Math.max(0, (current.resPop + 8 * (current.comPop + current.indPop)) * 20) : cityPop,
 			pollution: current?.pollutionAverage ?? 0, treasury: current?.totalFunds ?? totalFunds,
