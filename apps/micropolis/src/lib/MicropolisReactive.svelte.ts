@@ -120,7 +120,7 @@ function loadCityHistory(id: string) {
 	if (typeof localStorage === 'undefined') return [];
 	try {
 		const parsed = JSON.parse(localStorage.getItem(cityHistoryKey(id)) ?? '[]');
-		return Array.isArray(parsed) ? parsed.slice(-12) : [];
+		return Array.isArray(parsed) ? parsed.sort((a, b) => a.year - b.year || a.month - b.month) : [];
 	} catch { return []; }
 }
 
@@ -766,8 +766,17 @@ class MicropolisReactiveCallback {
 			productionVIT: agriculturalResult?.productionTonnesByType.VIT ?? 0,
 			harvestDate: agriculturalResult?.harvestDate ?? null
 		};
-		monthlyCityHistory = [...monthlyCityHistory.filter(item => item.key !== key), row].slice(-12);
-		if (typeof localStorage !== 'undefined') localStorage.setItem(cityHistoryKey(scenarioId), JSON.stringify(monthlyCityHistory));
+		// Keep every monthly snapshot for this city so long-term trends remain available.
+		monthlyCityHistory = [...monthlyCityHistory.filter(item => item.key !== key), row]
+			.sort((a, b) => a.year - b.year || a.month - b.month);
+		if (typeof localStorage !== 'undefined') {
+			try {
+				localStorage.setItem(cityHistoryKey(scenarioId), JSON.stringify(monthlyCityHistory));
+			} catch (error) {
+				// Preserve in-memory data if browser storage is full or unavailable.
+				console.warn('SmCity: impossible de sauvegarder l’historique mensuel complet.', error);
+			}
+		}
 		historyRevision++;
 	}
 
