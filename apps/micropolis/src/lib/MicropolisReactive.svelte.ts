@@ -368,6 +368,7 @@ class MicropolisReactiveCallback {
 		syncFromEngine();
 		resetMopAtlasSelectors();
 		refreshCityClimateIndex();
+		refreshCivicFacilityDemand();
 		mapRevision++;
 	}
 
@@ -380,6 +381,7 @@ class MicropolisReactiveCallback {
 		demandA = monthlyCityHistory.at(-1)?.aPressure ?? 0;
 		syncFromEngine();
 		resetMopAtlasSelectors();
+		refreshCivicFacilityDemand();
 		mapRevision++;
 	}
 
@@ -536,9 +538,6 @@ class MicropolisReactiveCallback {
 			);
 			if (monthlyCivicMaintenance > 0) { engine.setFunds(engine.totalFunds - monthlyCivicMaintenance); totalFunds = engine.totalFunds; }
 		}
-		const currentPopulation = engine
-			? Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20)
-			: cityPop;
 		refreshCivicFacilityDemand();
 		// December carries a highlighted, actionable announcement in the message
 		// strip. It opens the permanent Budget tab without interrupting simulation.
