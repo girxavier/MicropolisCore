@@ -56,7 +56,7 @@
 					<span><b class="a">A</b> {micropolisReactive.demandA}</span>
 				</div>
 				<div class="city-finance">
-					<span>TRÉSORERIE <strong>{editorModeState.active ? 'ÉDITION LIBRE' : `$${funds.toLocaleString('fr-FR')}`}</strong></span>
+					<span>TRÉSORERIE <strong>{editorModeState.active ? 'ÉDITION LIBRE' : `${funds.toLocaleString('fr-FR')} €`}</strong></span>
 					<span>TAXES <strong>{micropolisReactive.cityTax}%</strong></span>
 					<span>SIMULATION <strong>{simLabel}</strong></span>
 				</div>
