@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessCivicFacilityNeeds, civicFacilityCatalog } from './civicFacilities';
+import { assessCivicFacilityNeeds, calculateCivicWellbeing, civicFacilityCatalog } from './civicFacilities';
 
 describe('civic facility demand', () => {
   it('keeps the initial special-building list aligned with the civic construction catalogue', () => {
@@ -41,6 +41,17 @@ describe('civic facility demand', () => {
       expected: 3,
       missing: 2
     });
+  });
+
+  it('improves the civic wellbeing score as expected facilities are provided', () => {
+    const withoutFacilities = calculateCivicWellbeing(1000, []);
+    const withSchoolAndCommunity = calculateCivicWellbeing(1000, [
+      { id: '20,30', typeId: 'CIV.SCHOOL', x: 20, y: 30 },
+      { id: '24,30', typeId: 'CIV.THIRD_PLACE', x: 24, y: 30 }
+    ]);
+    expect(withoutFacilities).toBe(0);
+    expect(withSchoolAndCommunity).toBeGreaterThan(withoutFacilities);
+    expect(withSchoolAndCommunity).toBeLessThanOrEqual(1);
   });
 
   it('rejects invalid population values', () => {
