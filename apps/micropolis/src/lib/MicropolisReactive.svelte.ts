@@ -651,7 +651,10 @@ class MicropolisReactiveCallback {
 			// Civic buildings are a real quality-of-life service, not just map decoration.
 			// Their weighted coverage feeds residential attractiveness as they are built.
 			const civicWellbeing = calculateCivicWellbeing(population, getCivicFacilityPlacements(scenario));
-			const publicServicesQuality = (policeQuality + fireQuality + cultureCoverage + leisureCoverage + civicWellbeing) / 5;
+			// Preserve the existing public-service baseline; civic buildings add a
+			// positive well-being bonus as the city supplies the services residents expect.
+			const existingServicesQuality = (policeQuality + fireQuality + cultureCoverage + leisureCoverage) / 4;
+			const publicServicesQuality = Math.max(0, Math.min(1, existingServicesQuality + civicWellbeing * 0.2));
 			const pressureInputs: CityAttractivenessInputs = {
 				policy: scenario.municipalPolicy,
 				climate: {
