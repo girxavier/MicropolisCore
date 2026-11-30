@@ -23,11 +23,17 @@ describe('Monthly agricultural simulation', () => {
       scenario,
       population: 1_000,
       foodNeedPerResidentTonnesPerMonth: 0.001,
-      conditionsByParcelId: { '20,30': idealJuly },
+      conditionsByParcelId: { '20,30': { ...idealJuly, year: 2026 } },
       externalDemandTonnesByType: { MAR: 10 }
     });
 
     expect(result.parcelYields['20,30'].productionTonnes).toBeCloseTo(0.7308);
+    expect(result.productionTonnesByType.MAR).toBeCloseTo(0.7308);
+    expect(result.harvestDate).toBe('2026-07');
+    const persisted = persistAgriculturalMonthResult(scenario, result);
+    expect(persisted.agriculturalZones['20,30'].lastMonthlyProductionTonnes).toBeCloseTo(0.7308);
+    expect(persisted.agriculturalZones['20,30'].cumulativeProductionTonnes).toBeCloseTo(0.7308);
+    expect(persisted.agriculturalZones['20,30'].lastProductionDate).toBe('2026-07');
     expect(result.foodBalance.productionTonnes).toBeCloseTo(0.7308);
     expect(result.foodBalance.localProductionTonnes).toBeCloseTo(0.5481);
     expect(result.foodBalance.exportAllocationTonnes).toBeCloseTo(0.1827);
