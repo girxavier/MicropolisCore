@@ -2,15 +2,26 @@ import referenceCatalog from '../../../../../content/micropolis/smcity/construct
 
 export type ScenarioPropertyValue = number | string | boolean | null;
 export type ConstructionProperties = Record<string, ScenarioPropertyValue>;
+export type AgriculturalDevelopmentLevel = 0 | 1 | 2 | 3 | 4 | 5;
+export type AgriculturalMarketLocalShare = 0 | 25 | 50 | 75 | 100;
+export type AgriculturalSpecializationId = 'MAR' | 'CER' | 'ELE' | 'VIT' | 'ARB' | 'POL' | 'HOR';
+
 export interface AgriculturalZone {
   id: string;
   x: number;
   y: number;
   level: number;
   monthsInStage: number;
-  specialization: 'MAR';
+  specialization: AgriculturalSpecializationId;
   productionMode: 'BIO' | 'CONV';
+  /** Normalized soil fertility carried between months; legacy parcels default to 1. */
+  soilFertility?: number;
 }
+
+export type AgriculturalMarketOrientations = Partial<
+  Record<AgriculturalSpecializationId, Partial<Record<AgriculturalDevelopmentLevel, AgriculturalMarketLocalShare>>>
+>;
+
 export interface ScenarioData {
   schemaVersion: 1;
   scenarioId: string;
@@ -19,6 +30,8 @@ export interface ScenarioData {
   monthlyClimateIndices: Record<string, number>;
   lockedZones: Record<string, boolean>;
   agriculturalZones: Record<string, AgriculturalZone>;
+  /** Local-market share by crop specialization and development stage; export is the complement. */
+  agriculturalMarketOrientations?: AgriculturalMarketOrientations;
 }
 export interface ScenarioSaveBundle {
   format: 'smcity-scenario-save';
@@ -34,9 +47,19 @@ export interface ScenarioSaveBundle {
 
 const STORAGE_PREFIX = 'smcity:scenario-data:v1:';
 const commonProperties = (referenceCatalog as { commonProperties: string[] }).commonProperties;
+const allowedMarketShares = new Set<number>([0, 25, 50, 75, 100]);
 
 export function createEmptyScenarioData(scenarioId: string): ScenarioData {
-  return { schemaVersion: 1, scenarioId, updatedAt: new Date(0).toISOString(), constructionTypes: {}, monthlyClimateIndices: {}, lockedZones: {}, agriculturalZones: {} };
+  return {
+    schemaVersion: 1,
+    scenarioId,
+    updatedAt: new Date(0).toISOString(),
+    constructionTypes: {},
+    monthlyClimateIndices: {},
+    lockedZones: {},
+    agriculturalZones: {},
+    agriculturalMarketOrientations: {}
+  };
 }
 
 export function normalizeScenarioId(value: string): string {
@@ -102,10 +125,44 @@ export function updateScenarioTypeProperty(
   };
 }
 
+/** Read the persisted local-market share for a crop type and stage. */
+export function getAgriculturalMarketLocalShare(
+  data: ScenarioData,
+  specialization: AgriculturalSpecializationId,
+  level: AgriculturalDevelopmentLevel
+): AgriculturalMarketLocalShare | undefined {
+  return data.agriculturalMarketOrientations?.[specialization]?.[level];
+}
+
+/**
+ * Set one of the five agreed market-allocation positions.
+ * Export share is derived as 100 - local share, so the two destinations always sum to 100%.
+ */
+export function updateAgriculturalMarketOrientation(
+  data: ScenarioData,
+  specialization: AgriculturalSpecializationId,
+  level: AgriculturalDevelopmentLevel,
+  localShare: AgriculturalMarketLocalShare
+): ScenarioData {
+  if (!allowedMarketShares.has(localShare)) throw new RangeError('Market share must be 0, 25, 50, 75 or 100');
+  return {
+    ...data,
+    updatedAt: new Date().toISOString(),
+    agriculturalMarketOrientations: {
+      ...(data.agriculturalMarketOrientations ?? {}),
+      [specialization]: {
+        ...(data.agriculturalMarketOrientations?.[specialization] ?? {}),
+        [level]: localShare
+      }
+    }
+  };
+}
+
 export function upsertAgriculturalZone(data: ScenarioData, zone: AgriculturalZone): ScenarioData {
   if (!Number.isInteger(zone.x) || !Number.isInteger(zone.y) || zone.x < 1 || zone.y < 1 ||
       !Number.isInteger(zone.level) || zone.level < 0 || zone.level > 5 ||
-      !Number.isInteger(zone.monthsInStage) || zone.monthsInStage < 0 || zone.monthsInStage > 11) {
+      !Number.isInteger(zone.monthsInStage) || zone.monthsInStage < 0 || zone.monthsInStage > 11 ||
+      (zone.soilFertility !== undefined && (!Number.isFinite(zone.soilFertility) || zone.soilFertility < 0 || zone.soilFertility > 1))) {
     throw new RangeError('Invalid agricultural zone');
   }
   const id = `${zone.x},${zone.y}`;
@@ -166,7 +223,14 @@ export function loadScenarioData(scenarioId: string): ScenarioData {
     if (parsed.schemaVersion !== 1 || !parsed.constructionTypes || typeof parsed.constructionTypes !== 'object') {
       return createEmptyScenarioData(scenarioId);
     }
-    return { ...parsed, scenarioId, monthlyClimateIndices: parsed.monthlyClimateIndices ?? {}, lockedZones: parsed.lockedZones ?? {}, agriculturalZones: parsed.agriculturalZones ?? {} };
+    return {
+      ...parsed,
+      scenarioId,
+      monthlyClimateIndices: parsed.monthlyClimateIndices ?? {},
+      lockedZones: parsed.lockedZones ?? {},
+      agriculturalZones: parsed.agriculturalZones ?? {},
+      agriculturalMarketOrientations: parsed.agriculturalMarketOrientations ?? {}
+    };
   } catch {
     return createEmptyScenarioData(scenarioId);
   }
