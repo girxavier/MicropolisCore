@@ -7,6 +7,13 @@ export type AgriculturalDevelopmentLevel = 0 | 1 | 2 | 3 | 4 | 5;
 export type AgriculturalMarketLocalShare = 0 | 25 | 50 | 75 | 100;
 export type AgriculturalSpecializationId = 'MAR' | 'CER' | 'ELE' | 'VIT' | 'ARB' | 'POL' | 'HOR';
 
+/** Annual policy allocations retained with the scenario; service effects are activated as facilities are implemented. */
+export interface MunicipalBudgetPolicy {
+  education: number;
+  culture: number;
+  leisure: number;
+}
+
 export interface AgriculturalZone {
   id: string;
   x: number;
@@ -48,6 +55,8 @@ export interface ScenarioData {
   agriculturalFoodStockTonnes?: number;
   /** Local-market share by crop specialization and development stage; export is the complement. */
   agriculturalMarketOrientations?: AgriculturalMarketOrientations;
+  /** Annual education, culture and leisure allocations voted by the municipal council. */
+  municipalBudgetPolicy?: MunicipalBudgetPolicy;
 }
 export interface ScenarioSaveBundle {
   format: 'smcity-scenario-save';
@@ -74,7 +83,8 @@ export function createEmptyScenarioData(scenarioId: string): ScenarioData {
     monthlyClimateIndices: {},
     lockedZones: {},
     agriculturalZones: {},
-    agriculturalMarketOrientations: {}
+    agriculturalMarketOrientations: {},
+    municipalBudgetPolicy: { education: 15, culture: 15, leisure: 15 }
   };
 }
 
@@ -138,6 +148,22 @@ export function updateScenarioTypeProperty(
       ...data.constructionTypes,
       [typeId]: { ...(data.constructionTypes[typeId] ?? {}), [property]: value }
     }
+  };
+}
+
+/** Persist the annual policy envelopes alongside the rest of the city scenario. */
+export function updateMunicipalBudgetPolicy(
+  data: ScenarioData,
+  policy: MunicipalBudgetPolicy
+): ScenarioData {
+  const values = [policy.education, policy.culture, policy.leisure];
+  if (values.some(value => !Number.isFinite(value) || value < 0 || value > 100)) {
+    throw new RangeError('Municipal budget policy percentages must be between 0 and 100');
+  }
+  return {
+    ...data,
+    updatedAt: new Date().toISOString(),
+    municipalBudgetPolicy: { ...policy }
   };
 }
 
