@@ -2,6 +2,7 @@
 	import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
 	import { toolState } from '$lib/ToolState.svelte';
 	import { getConstructionTypeLabel } from '$lib/smcity/constructionCatalog';
+	import { getCivicFacilitySpec } from '$lib/smcity/civicFacilities';
 
 	const zs = $derived(micropolisReactive.zoneStatus);
 	const queryActive = $derived(toolState.activeToolId === 'query');
@@ -11,6 +12,7 @@
 	const canLockZone = $derived(zs.visible && micropolisReactive.isZoneLockableAt(zs.x, zs.y));
 	const isAgriculturalParcel = $derived(!!zs.visible && !!zs.constructionTypeId?.startsWith('A.'));
 	const agriculturalZone = $derived(zs.visible ? micropolisReactive.getAgriculturalZoneAt(zs.x, zs.y) : null);
+	const civicFacility = $derived(zs.visible && zs.constructionTypeId?.startsWith('CIV.') ? getCivicFacilitySpec(zs.constructionTypeId) : undefined);
 
 	function setLocalLock(event: Event): void {
 		if (!zs.visible) return;
@@ -96,6 +98,14 @@
                     </div>
 				</div>
 			{/if}
+			{#if civicFacility}
+				<div class="type-editor civic-editor" aria-label="Coûts et service de l'équipement collectif">
+					<strong>Équipement collectif · service rendu aux habitants</strong>
+					<span>Construction : <b>{civicFacility.constructionCost.toLocaleString('fr-FR')} $</b></span>
+					<span>Entretien annuel : <b>{civicFacility.annualMaintenanceCost.toLocaleString('fr-FR')} $</b></span>
+					<span>Contribution au bien-être : <b>{civicFacility.wellbeing}/5</b></span>
+				</div>
+			{/if}
 			{#if canLockZone}
 				<label class="zone-lock"><input type="checkbox" checked={zoneLocked} onchange={setLocalLock} /> {isAgriculturalParcel ? "Bloquer le développement de cette parcelle uniquement" : "Bloquer l’évolution de ce bâtiment uniquement"}</label>
 				<small class="zone-lock-note">Ce réglage est enregistré séparément pour ce bâtiment, à cette adresse, sans modifier les autres constructions de la même catégorie.</small>
@@ -133,6 +143,7 @@
 	.type-editor { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem 1rem; padding-top:.2rem; }
 	.type-editor strong { color:#c9f3d5; }
     .farm-production { display:flex; flex-wrap:wrap; gap:.4rem 1rem; width:100%; color:#bcd3c0; padding:.25rem 0; border-top:1px solid rgba(255,255,255,.12); font-size:.68rem; }
+	.civic-editor { color:#b9dfce; } .civic-editor span { font-size:.68rem; } .civic-editor b { color:#f0f5dd; }
     .farm-production strong { color:#f0f5dd; }
 	.type-editor label { display:flex; align-items:center; gap:.4rem; color:#c9d8ee; }
 	.type-editor input, .type-editor select { width:auto; min-width:6.5rem; border:1px solid rgba(255,255,255,.25); border-radius:3px; padding:.2rem .3rem; background:rgba(255,255,255,.08); color:#fff; font:inherit; }
