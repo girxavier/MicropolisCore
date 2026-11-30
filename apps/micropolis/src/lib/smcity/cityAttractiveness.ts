@@ -1,3 +1,5 @@
+import type { MunicipalPolicy } from './scenarioData';
+
 /**
  * SmCity monthly attractiveness layer for the four urban markets.
  *
@@ -20,6 +22,7 @@ export interface MonthlyCityClimate {
 
 export interface CityAttractivenessInputs {
   climate: MonthlyCityClimate;
+  policy?: MunicipalPolicy;
   residential: {
     publicServicesQuality: number;
     housingAffordability: number;
@@ -122,7 +125,25 @@ export function calculateMonthlyCityPressureModifiers(
   input: CityAttractivenessInputs,
   previous: Partial<CityPressureModifiers> = {}
 ): CityPressureModifiers {
-  const climate = calculateMonthlyClimateSuitability(input.climate);
+  const baseClimate = calculateMonthlyClimateSuitability(input.climate);
+  const policy = input.policy ?? {
+    housing: 'balanced', economy: 'balanced', climate: 'balanced',
+    agriculture: 'balanced', mobility: 'balanced'
+  };
+  // Policies modify the incentives, not the physical weather or engine census.
+  // They are intentionally modest so one annual vote cannot overwhelm market signals.
+  const climateBonus = policy.climate === 'adaptation' ? 0.10 : policy.climate === 'growth' ? -0.05 : 0;
+  const climate = {
+    residential: clamp(baseClimate.residential + climateBonus, 0, 1),
+    commercial: clamp(baseClimate.commercial + climateBonus, 0, 1),
+    industrial: clamp(baseClimate.industrial + climateBonus, 0, 1),
+    agricultural: clamp(baseClimate.agricultural + climateBonus, 0, 1)
+  };
+  const housingBonus = policy.housing === 'affordable' ? 0.12 : policy.housing === 'market' ? -0.08 : 0;
+  const localEconomyBonus = policy.economy === 'local' ? 0.12 : 0;
+  const exportEconomyBonus = policy.economy === 'export' ? 0.12 : 0;
+  const mobilityBonus = policy.mobility === 'public' ? 0.12 : policy.mobility === 'road' ? 0.07 : 0;
+  const soilPolicyBonus = policy.agriculture === 'agroecology' ? 0.12 : policy.agriculture === 'intensive' ? -0.08 : 0;
   const r = CITY_ATTRACTIVENESS_RULES.residentialWeights;
   const c = CITY_ATTRACTIVENESS_RULES.commercialWeights;
   const i = CITY_ATTRACTIVENESS_RULES.industrialWeights;
@@ -131,27 +152,27 @@ export function calculateMonthlyCityPressureModifiers(
   const scores = {
     residential: weightedScore([
       [suitability(input.residential.publicServicesQuality, 'publicServicesQuality'), r.services],
-      [suitability(input.residential.housingAffordability, 'housingAffordability'), r.housing],
+      [suitability(clamp(input.residential.housingAffordability + housingBonus, 0, 1), 'housingAffordability'), r.housing],
       [suitability(input.residential.taxAffordability, 'taxAffordability'), r.taxes],
       [climate.residential, r.climate]
     ]),
     commercial: weightedScore([
       [suitability(input.commercial.populationDemand, 'populationDemand'), c.population],
-      [suitability(input.commercial.accessibility, 'commercial accessibility'), c.access],
-      [suitability(input.commercial.localSupply, 'localSupply'), c.localGoods],
+      [suitability(clamp(input.commercial.accessibility + mobilityBonus, 0, 1), 'commercial accessibility'), c.access],
+      [suitability(clamp(input.commercial.localSupply + localEconomyBonus, 0, 1), 'localSupply'), c.localGoods],
       [suitability(input.commercial.importSupply, 'importSupply'), c.imports],
       [climate.commercial, c.climate]
     ]),
     industrial: weightedScore([
-      [suitability(input.industrial.laborAvailability, 'laborAvailability'), i.labor],
-      [suitability(input.industrial.marketAccess, 'industrial marketAccess'), i.market],
+      [suitability(clamp(input.industrial.laborAvailability + exportEconomyBonus * 0.25, 0, 1), 'laborAvailability'), i.labor],
+      [suitability(clamp(input.industrial.marketAccess + exportEconomyBonus + mobilityBonus, 0, 1), 'industrial marketAccess'), i.market],
       [suitability(input.industrial.localDemand, 'industrial localDemand'), i.demand],
       [climate.industrial, i.climate]
     ]),
     agricultural: weightedScore([
       [suitability(input.agricultural.affordableLandAvailability, 'affordableLandAvailability'), a.land],
       [suitability(input.agricultural.foodNeedPressure, 'foodNeedPressure'), a.foodNeed],
-      [suitability(input.agricultural.soilAndWaterQuality, 'soilAndWaterQuality'), a.soilWater],
+      [suitability(clamp(input.agricultural.soilAndWaterQuality + soilPolicyBonus, 0, 1), 'soilAndWaterQuality'), a.soilWater],
       [climate.agricultural, a.climate]
     ])
   };
