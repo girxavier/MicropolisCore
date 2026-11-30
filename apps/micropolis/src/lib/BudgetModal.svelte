@@ -12,6 +12,9 @@
   const open = $derived(micropolisReactive.budgetModalRequested);
   const engine = $derived(micropolisReactive.attachedSimulator?.micropolis);
   onMount(() => {
+    roads = Math.round((engine?.roadPercent ?? 1) * 100);
+    fire = Math.round((engine?.firePercent ?? 1) * 100);
+    police = Math.round((engine?.policePercent ?? 1) * 100);
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
       if (saved) { tax = saved.tax ?? tax; roads = saved.roads ?? Math.round((engine?.roadPercent ?? 1) * 100); fire = saved.fire ?? Math.round((engine?.firePercent ?? 1) * 100); police = saved.police ?? Math.round((engine?.policePercent ?? 1) * 100); }
