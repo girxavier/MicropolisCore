@@ -119,9 +119,13 @@
 		mobileOpen = false;
 		const next = !editorModeState.active;
 		editorModeState.set(next);
-		if (next) micropolisReactive.attachedSimulator?.enterEditorMode();
+		if (next) {
+			if (toolState.activeToolId === 'agriculture') toolState.setActiveTool('agriculture-mar-bio-d1');
+			micropolisReactive.attachedSimulator?.enterEditorMode();
+		}
 		else {
-			if (['clear', 'terrain-paint', 'water', 'land', 'forest'].includes(toolState.activeToolId)) {
+			if (toolState.activeToolId.startsWith('agriculture-')) toolState.setActiveTool('agriculture');
+			else if (['clear', 'terrain-paint', 'water', 'land', 'forest'].includes(toolState.activeToolId)) {
 				toolState.setActiveTool('road');
 			}
 			micropolisReactive.refreshCityClimateIndex();
