@@ -675,7 +675,9 @@
           const tile = micropolis.getTile(left + dx, top + dy) & eng.MapTileBits.LOMASK.value;
           const isOwnCivicTile = existingAtCenter && civicFacilityMapTileIds.some((reservedId) => reservedId === tile);
           const isBuildableNaturalGround = tile === eng.Tiles.DIRT.value ||
-            (tile >= eng.Tiles.WOODS_LOW.value && tile <= eng.Tiles.WOODS_HIGH.value) ||
+            // Match the agricultural placement rule: natural woodland and cleared rubble are valid land.
+            // The interval starts after the water tiles, so rivers/lakes remain protected.
+            (tile >= eng.Tiles.WOODS_LOW.value && tile <= eng.Tiles.LASTRUBBLE.value) ||
             isOwnCivicTile;
           if (!isBuildableNaturalGround) buildable = false;
         }
