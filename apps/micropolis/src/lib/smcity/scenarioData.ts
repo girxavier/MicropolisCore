@@ -166,6 +166,34 @@ export function updateAgriculturalMarketOrientation(
   };
 }
 
+/**
+ * Creates a new game-mode parcel with a uniformly random crop and production mode.
+ * The RNG parameter keeps the rule deterministic in tests; normal gameplay uses Math.random.
+ * New parcels always start at D1. The editor supplies its explicitly selected values.
+ */
+export function createRandomAgriculturalZone(
+  x: number,
+  y: number,
+  random: () => number = Math.random
+): AgriculturalZone {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 1 || y < 1) {
+    throw new RangeError('Invalid agricultural zone coordinates');
+  }
+  const cropTypes = ['MAR', 'ELE', 'CER', 'VIT'] as const;
+  const modes = ['BIO', 'CONV'] as const;
+  const cropRoll = random();
+  const modeRoll = random();
+  if (![cropRoll, modeRoll].every(value => Number.isFinite(value) && value >= 0 && value < 1)) {
+    throw new RangeError('Random source must return values in [0, 1)');
+  }
+  return {
+    id: `${x},${y}`, x, y, level: 1, monthsInStage: 0,
+    specialization: cropTypes[Math.floor(cropRoll * cropTypes.length)],
+    productionMode: modes[Math.floor(modeRoll * modes.length)],
+    soilFertility: 1, activityAgeMonths: 0,
+    lastStageRegressionAgeYears: 0, soilRecoveryActive: false
+  };
+}
 export function upsertAgriculturalZone(data: ScenarioData, zone: AgriculturalZone): ScenarioData {
   if (!Number.isInteger(zone.x) || !Number.isInteger(zone.y) || zone.x < 1 || zone.y < 1 ||
       !Number.isInteger(zone.level) || zone.level < 0 || zone.level > 5 ||
@@ -212,6 +240,7 @@ export function changeAgriculturalAssignment(
         ...zone,
         specialization,
         productionMode,
+        level: 1,
         activityAgeMonths: 0,
         lastStageRegressionAgeYears: 0,
         monthsInStage: 0,
@@ -234,7 +263,13 @@ export function advanceAgriculturalDevelopment(data: ScenarioData): ScenarioData
   for (const [key, zone] of Object.entries(current)) {
     const activityAgeMonths = (zone.activityAgeMonths ?? 0) + 1;
     const ageYears = Math.floor(activityAgeMonths / 12);
-    const regressionThreshold = AGRICULTURAL_LIFECYCLE_RULES.firstStageRegressionAfterYears[zone.productionMode];
+    const locked = data.lockedZones?.[key] === true;
+    const blockedSoilDelayYears = locked
+      ? ({ 1: 20, 2: 15, 3: 10 } as const)[zone.level as 1 | 2 | 3] ?? 0
+      : 0;
+    const regressionThreshold =
+      AGRICULTURAL_LIFECYCLE_RULES.firstStageRegressionAfterYears[zone.productionMode] +
+      blockedSoilDelayYears;
     const lastRegressionYear = zone.lastStageRegressionAgeYears ?? 0;
     const shouldRegress = zone.level > 0 && ageYears >= regressionThreshold && ageYears > lastRegressionYear &&
       (ageYears - regressionThreshold) % AGRICULTURAL_LIFECYCLE_RULES.stageRegressionIntervalYears === 0;
@@ -255,7 +290,6 @@ export function advanceAgriculturalDevelopment(data: ScenarioData): ScenarioData
       continue;
     }
 
-    const locked = data.lockedZones?.[key] === true;
     const elapsed = zone.monthsInStage + 1;
     const canGrow = !locked && zone.level < 5;
     const nextLevel = canGrow && elapsed >= 12 ? zone.level + 1 : zone.level;
