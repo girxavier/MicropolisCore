@@ -20,6 +20,7 @@
   const scenarioId = $derived(micropolisReactive.cityFileName || micropolisReactive.cityName || 'default');
   const storageKey = $derived('smcity:annual-budget:v2:' + scenarioId.trim().replace(/\\/g, '/').split('/').pop()?.replace(/\.cty$/i, '').toLowerCase());
   const targetYear = $derived(micropolisReactive.cityYear + 1);
+  const activePolicy = $derived(loadScenarioData(scenarioId));
   const monthLabel = $derived(micropolisReactive.cityMonth === 10 ? 'novembre' : 'décembre');
 
   function loadValues() {
@@ -87,6 +88,21 @@
     <span class:editable>{editable ? 'PRÉPARATION' : 'CONSULTATION'}</span>
   </header>
 
+  {#if editable}
+    <section class="active-budget">
+      <h4>Budget actuellement appliqué · {micropolisReactive.cityYear}</h4>
+      <div>
+        <span>Taxes : <strong>{engine?.cityTax ?? tax}%</strong></span>
+        <span>Routes : <strong>{Math.round((engine?.roadPercent ?? 1) * 100)}%</strong></span>
+        <span>Police : <strong>{Math.round((engine?.policePercent ?? 1) * 100)}%</strong></span>
+        <span>Pompiers : <strong>{Math.round((engine?.firePercent ?? 1) * 100)}%</strong></span>
+        <span>Éducation : <strong>{activePolicy.municipalBudgetPolicy?.education ?? 15}%</strong></span>
+        <span>Culture : <strong>{activePolicy.municipalBudgetPolicy?.culture ?? 15}%</strong></span>
+        <span>Loisirs : <strong>{activePolicy.municipalBudgetPolicy?.leisure ?? 15}%</strong></span>
+      </div>
+    </section>
+  {/if}
+
   <p class="budget-rule">
     Le budget affiché reste celui de l'année en cours. En novembre et décembre, tu peux préparer celui de {targetYear} ;
     aucune de ces modifications ne change les dépenses de {micropolisReactive.cityYear}.
@@ -101,7 +117,7 @@
 
   <div class="budget-grid">
     <section>
-      <h4>Fiscalité générale</h4>
+      <h4>{editable ? `Prévisionnel ${targetYear} · Fiscalité` : 'Fiscalité générale'}</h4>
       <label class="setting"><span>Taxes locales <strong>{tax}%</strong></span><input type="range" min="0" max="20" step="1" bind:value={tax} disabled={!editable} oninput={persist}/></label>
     </section>
     <section>
@@ -142,6 +158,9 @@
 h3{margin:0;font-size:16px}.budget-heading p{margin:4px 0;color:#aab8c7}
 .budget-heading>span{padding:4px 7px;border:1px solid #536274;border-radius:4px;color:#aab8c7;font-size:10px;font-weight:800}
 .budget-heading>span.editable{border-color:#b78a42;color:#ffd27a}
+.active-budget{margin:12px 0;padding:10px 12px;border:1px solid #536274;border-radius:5px;background:#ffffff08}
+.active-budget h4{margin:0 0 7px}.active-budget>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;color:#aab8c7;font-size:11px}
+.active-budget strong{color:#f0f5dd}
 .budget-rule{padding:10px 12px;border-left:3px solid #7899b8;background:#ffffff0b;color:#c5d2df}
 .budget-window{color:#e5c27b;font-weight:700}
 .budget-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
