@@ -469,9 +469,12 @@ class MicropolisReactiveCallback {
 		// Run the agricultural economy exactly once per real Micropolis month.
 		// The engine's own forecast supplies rainfall/sunshine/temperatures; no synthetic weather is substituted.
 		let agriculturalResult: MonthlyAgriculturalSimulation | null = null;
-		const forecast = engine && typeof engine.getClimateForecast === 'function'
-			? engine.getClimateForecast(1)[0]
-			: undefined;
+		const forecastWeeks = engine && typeof engine.getClimateForecast === 'function'
+			? engine.getClimateForecast(4)
+			: [];
+		const forecast = forecastWeeks[0];
+		const monthlyRainfallMm = forecastWeeks.reduce((total, week) => total + week.precipitationMm, 0);
+		const monthlySunshineHours = forecastWeeks.reduce((total, week) => total + week.sunshineHours, 0);
 		if (engine && forecast) {
 			const orientations = { ...(scenario.agriculturalMarketOrientations ?? {}) };
 			for (const crop of ['MAR', 'ELE', 'CER', 'VIT']) {
@@ -481,9 +484,9 @@ class MicropolisReactiveCallback {
 			scenario = { ...scenario, agriculturalMarketOrientations: orientations };
 			const population = Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20);
 			const conditionsByParcelId = Object.fromEntries(Object.entries(scenario.agriculturalZones).map(([id]) => [id, {
-				month: Math.max(0, Math.min(11, month)), rainfallMm: forecast.precipitationMm,
-				sunshineHours: forecast.sunshineHours, minimumTemperatureC: forecast.tmin,
-				maximumTemperatureC: forecast.tmax
+				month: Math.max(0, Math.min(11, month)), rainfallMm: monthlyRainfallMm,
+				sunshineHours: monthlySunshineHours, minimumTemperatureC: climateReady ? temperatureMin : forecast.tmin,
+				maximumTemperatureC: climateReady ? temperatureMax : forecast.tmax
 			}]));
 			agriculturalResult = simulateAgriculturalMonth({
 				scenario, population, foodNeedPerResidentTonnesPerMonth: 0.045,
@@ -506,7 +509,7 @@ class MicropolisReactiveCallback {
 			population: current ? Math.max(0, (current.resPop + 8 * (current.comPop + current.indPop)) * 20) : cityPop,
 			pollution: current?.pollutionAverage ?? 0, treasury: current?.totalFunds ?? totalFunds,
 			temperature: current?.climateReady ? current.temperatureMean : null,
-			climateIndex: cityClimateIndex, sunshine: forecast?.sunshineHours ?? null,
+			climateIndex: cityClimateIndex, sunshine: forecast ? monthlySunshineHours : null,
 			localProductionTonnes: agriculturalResult?.foodBalance.localProductionTonnes ?? 0,
 			importsTonnes: agriculturalResult?.foodBalance.importsRequiredTonnes ?? 0
 		};
