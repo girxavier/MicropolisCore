@@ -41,6 +41,8 @@ export interface CityAttractivenessInputs {
     housingAffordability: number;
     /** Current local tax rate in percentage points (0..20). */
     taxRate: number;
+    /** Share of the resident workforce for which the city has a job, 0..1. */
+    employmentAvailability: number;
   };
   commercial: {
     populationDemand: number;
@@ -196,10 +198,9 @@ export function calculateMonthlyCityPressureModifiers(
 
   const publicServicesQuality = suitability(input.residential.publicServicesQuality, 'publicServicesQuality');
   const commercialServicesQuality = suitability(input.residential.commercialServicesQuality, 'commercialServicesQuality');
-  const serviceHealth = publicServicesQuality * 0.55 + commercialServicesQuality * 0.45;
   const excessTax = clamp((input.residential.taxRate - 5) / 10, 0, 1);
   const progressiveTaxBurden = Math.pow(excessTax, 1.5);
-  const fiscalServiceBalance = clamp(0.5 + (serviceHealth - progressiveTaxBurden) * 0.5, 0, 1);
+  const employmentAvailability = suitability(input.residential.employmentAvailability, 'employmentAvailability');
 
   // Each pillar is normalized to [0,1] before the equal-weight average.
   // Money is the affordability of the tax bill after accounting for the
@@ -216,7 +217,7 @@ export function calculateMonthlyCityPressureModifiers(
       [moneyScore, r.money],
       [servicesScore, r.services],
       [urbanWellbeingScore, r.urbanWellbeing]
-    ]),
+    ]) * (0.35 + 0.65 * employmentAvailability),
     commercial: weightedScore([
       [suitability(input.commercial.populationDemand, 'populationDemand'), c.population],
       [suitability(clamp(input.commercial.accessibility + mobilityBonus, 0, 1), 'commercial accessibility'), c.access],
