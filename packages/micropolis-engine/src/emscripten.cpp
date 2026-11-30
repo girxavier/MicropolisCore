@@ -1107,6 +1107,7 @@ function createTypedArrayFromMap(mapInstance) {
     .function("setDoAnimation", &Micropolis::setDoAnimation)
     .function("doNewGame", &Micropolis::doNewGame)
     .function("doBudget", &Micropolis::doBudget)
+    .function("applyBudget", &Micropolis::applyBudget)
     .function("doScoreCard", &Micropolis::doScoreCard)
     .function("updateFunds", &Micropolis::updateFunds)
     .function("setPasses", &Micropolis::setPasses)
