@@ -1,11 +1,11 @@
 import type { AgriculturalDevelopmentLevel } from './scenarioData';
 import {
   AGRICULTURAL_CROP_PROFILES,
-  type AgriculturalFarmType,
   AGRICULTURAL_LIFECYCLE_RULES,
   AGRICULTURAL_POLLUTION_POINTS,
   AGRICULTURAL_STAGE_SOIL_INTENSITY,
   AGRICULTURAL_STAGE_YIELD_MULTIPLIERS,
+  type AgriculturalFarmType,
   type AgriculturalProductionMode
 } from './agriculturalProfiles';
 
@@ -15,16 +15,16 @@ export interface AgriculturalYieldInputs {
   productionMode: AgriculturalProductionMode;
   /** Calendar month: January = 0, December = 11. */
   month: number;
-  /** Actual monthly rainfall, mm. */
   rainfallMm: number;
-  /** Actual monthly sunshine duration, hours. */
   sunshineHours: number;
-  /** Monthly mean of daily minimum temperature, °C. */
   minimumTemperatureC: number;
-  /** Monthly mean of daily maximum temperature, °C. */
   maximumTemperatureC: number;
   /** Current parcel soil fertility, normalized to [0, 1]. */
   soilFertility: number;
+  /** Total uninterrupted months with this crop/mode assignment. */
+  activityAgeMonths?: number;
+  /** True while the parcel is recovering after a crop/mode change. */
+  soilRecoveryActive?: boolean;
 }
 
 export interface AgriculturalYieldResult extends AgriculturalYieldInputs {
@@ -39,6 +39,8 @@ export interface AgriculturalYieldResult extends AgriculturalYieldInputs {
   productionModeFactor: number;
   productionTonnes: number;
   monthlySoilBalance: number;
+  /** Relative pollution points per parcel per simulated month, not tonnes. */
+  pollutionPoints: number;
 }
 
 function assertFinite(value: number, label: string): void {
@@ -70,7 +72,7 @@ function rainfallSuitability(value: number, min: number, optimum: number, max: n
 function temperatureSuitability(
   minimum: number,
   maximum: number,
-  profile: (typeof AGRICULTURAL_CROP_PROFILES)[AgriculturalSpecializationId]
+  profile: (typeof AGRICULTURAL_CROP_PROFILES)[AgriculturalFarmType]
 ): { factor: number; heatStress: number; frostStress: number } {
   const mean = (minimum + maximum) / 2;
   const { temperatureC } = profile;
@@ -79,9 +81,6 @@ function temperatureSuitability(
     : mean > temperatureC.optimumMax
       ? Math.max(0, 1 - (mean - temperatureC.optimumMax) / 22)
       : 1;
-
-  // Heat waves and frost are separate visible penalties; they cannot be hidden
-  // by a comfortable monthly mean temperature.
   const heatStress = maximum <= temperatureC.heatStressAbove
     ? 1
     : Math.max(0, (temperatureC.lethalHeat - maximum) /
@@ -89,15 +88,13 @@ function temperatureSuitability(
   const frostStress = minimum >= temperatureC.frostStressBelow
     ? 1
     : Math.max(0, 1 - (temperatureC.frostStressBelow - minimum) / 18);
-
   return { factor: meanFactor * heatStress * frostStress, heatStress, frostStress };
 }
 
 /**
  * Calculates the physical harvest for one parcel and one calendar month.
- * All crop/mode/stage data is explicit and tunable in agriculturalProfiles.ts.
- * Yield values are provisional per-parcel gameplay units until parcel hectares
- * and local agronomic reference yields are modeled.
+ * The stage curve is linear; BIO always yields exactly 70% of conventional
+ * output at identical weather, soil, crop and development stage.
  */
 export function calculateAgriculturalYield(input: AgriculturalYieldInputs): AgriculturalYieldResult {
   if (!Number.isInteger(input.month) || input.month < 0 || input.month > 11) {
@@ -114,39 +111,34 @@ export function calculateAgriculturalYield(input: AgriculturalYieldInputs): Agri
   if (!Number.isInteger(input.developmentLevel) || input.developmentLevel < 0 || input.developmentLevel > 5) {
     throw new RangeError('developmentLevel must be between D0 and D5');
   }
+  const activityAgeMonths = input.activityAgeMonths ?? 0;
+  assertNonNegative(activityAgeMonths, 'activityAgeMonths');
 
   const profile = AGRICULTURAL_CROP_PROFILES[input.specialization];
   const seasonalFactor = profile.seasonalHarvest[input.month];
-  const rainfallFactor = rainfallSuitability(
-    input.rainfallMm,
-    profile.rainfallMm.min,
-    profile.rainfallMm.optimum,
-    profile.rainfallMm.max
-  );
-  const sunshineFactor = cappedRamp(
-    input.sunshineHours,
-    profile.sunshineHours.min,
-    profile.sunshineHours.optimum
-  );
-  const temperature = temperatureSuitability(
-    input.minimumTemperatureC,
-    input.maximumTemperatureC,
-    profile
-  );
+  const rainfallFactor = rainfallSuitability(input.rainfallMm,
+    profile.rainfallMm.min, profile.rainfallMm.optimum, profile.rainfallMm.max);
+  const sunshineFactor = cappedRamp(input.sunshineHours,
+    profile.sunshineHours.min, profile.sunshineHours.optimum);
+  const temperature = temperatureSuitability(input.minimumTemperatureC, input.maximumTemperatureC, profile);
   const soilFactor = 0.35 + input.soilFertility * 0.65;
-  const productionModeFactor = input.productionMode === 'BIO' ? profile.bioYieldFactor : 1;
+  const productionModeFactor = input.productionMode === 'BIO' ? 0.7 : 1;
   const potentialYieldTonnes = profile.baseTonnesPerParcelMonth *
     AGRICULTURAL_STAGE_YIELD_MULTIPLIERS[input.developmentLevel];
-  const productionTonnes = potentialYieldTonnes *
-    seasonalFactor * rainfallFactor * sunshineFactor * temperature.factor *
-    soilFactor * productionModeFactor;
+  const productionTonnes = potentialYieldTonnes * seasonalFactor * rainfallFactor *
+    sunshineFactor * temperature.factor * soilFactor * productionModeFactor;
 
-  const activeSeason = seasonalFactor > 0;
+  const depletionThresholdMonths =
+    AGRICULTURAL_LIFECYCLE_RULES.soilDepletionStartsAfterYears[input.productionMode] * 12;
   const intensity = AGRICULTURAL_STAGE_SOIL_INTENSITY[input.developmentLevel];
-  const monthlySoilBalance = activeSeason
-    ? -profile.soilDepletionPerMonth * intensity *
-      (input.productionMode === 'BIO' ? 0.75 : profile.conventionalSoilFactor)
-    : input.productionMode === 'BIO' ? 0.0015 : 0.0002;
+  const monthlySoilBalance = input.soilRecoveryActive
+    ? AGRICULTURAL_LIFECYCLE_RULES.soilRecoveryPerMonthAfterChange
+    : activityAgeMonths >= depletionThresholdMonths
+      ? -AGRICULTURAL_LIFECYCLE_RULES.soilDepletionPerMonthAfterThreshold[input.productionMode] *
+        intensity * (input.productionMode === 'BIO' ? 1 : profile.conventionalSoilFactor)
+      : 0;
+  const pollutionPoints = AGRICULTURAL_POLLUTION_POINTS[input.specialization]
+    [input.productionMode][input.developmentLevel];
 
   return {
     ...input,
@@ -160,7 +152,8 @@ export function calculateAgriculturalYield(input: AgriculturalYieldInputs): Agri
     soilFactor,
     productionModeFactor,
     productionTonnes,
-    monthlySoilBalance
+    monthlySoilBalance,
+    pollutionPoints
   };
 }
 
