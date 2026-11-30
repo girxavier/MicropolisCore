@@ -990,6 +990,15 @@ export const micropolisReactive = {
 		mapRevision++;
 	},
 
+	clearScenarioCivicFacilities(): void {
+		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
+		const data = loadScenarioData(scenarioId);
+		if (Object.keys(data.civicFacilities ?? {}).length === 0) return;
+		saveScenarioData({ ...data, civicFacilities: {}, updatedAt: new Date().toISOString() });
+		civicFacilityNeeds = [];
+		mapRevision++;
+	},
+
 	/**
 	 * Embind module (`WORLD_W`, `MapTileBits`, `EditingTool`, `Tiles`, …).
 	 * Prefer callback context for UI; use this for tools and typed constants.
