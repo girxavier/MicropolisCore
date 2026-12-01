@@ -24,7 +24,7 @@
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
   import { toolState } from '$lib/ToolState.svelte';
   import { editorModeState } from '$lib/EditorMode.svelte';
-  import { resolveEditingTool, resolveDirectBuildingCenterTile, agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, civicFacilityTypeForTool, toolCursor, TOOL_BY_SHORTCUT } from '$lib/gameTools';
+  import { resolveEditingTool, resolveDirectBuildingCenterTile, agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, civicFacilityTypeForTool, findScenarioBuildingAtTile, toolCursor, TOOL_BY_SHORTCUT } from '$lib/gameTools';
   import { createUndeterminedAgriculturalZone, loadScenarioData, removeAgriculturalZone, removeCivicFacility, saveScenarioData, upsertAgriculturalZone, upsertCivicFacility } from '$lib/smcity/scenarioData';
   import { civicFacilityCatalog } from '$lib/smcity/civicFacilities';
   import { civicFacilityAtlasCell, civicFacilityMapTileIds } from '$lib/smcity/civicFacilityAtlas';
@@ -401,7 +401,7 @@
       const onVis = () => {
         const hidden = document.hidden;
         if (micropolisSimulator) {
-          micropolisSimulator.setPaused(hidden);
+          micropolisSimulator.setPaused(hidden || editorModeState.active);
         }
         if (!hidden) requestAnimationFrame(() => { resizeCanvas(); render(); });
       };
@@ -616,8 +616,23 @@
     const directBuildingCenter = editorModeState.active
       ? resolveDirectBuildingCenterTile(eng, toolState.activeToolId)
       : null;
+    const isDemolitionTool = toolState.activeToolId === 'bulldoze' ||
+      (editorModeState.active && toolState.activeToolId === 'clear');
+    const customBuilding = isDemolitionTool
+      ? findScenarioBuildingAtTile(agriculturalDataBefore, tileX, tileY)
+      : null;
     let result: { value: number } | number;
-    if (editorModeState.active && toolState.activeToolId === 'clear') {
+    if (customBuilding) {
+      // Civic facilities and farms are virtual 3×3 scenario placements painted by
+      // the renderer. The native Micropolis bulldozer cannot see those atlas tiles,
+      // so clear the complete underlying footprint; the metadata cleanup below
+      // removes the placement itself and its recurring maintenance costs.
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        micropolisReactive.poke.setTile(customBuilding.x + dx, customBuilding.y + dy, eng.Tiles.DIRT.value);
+      }
+      micropolisReactive.poke.updateMaps();
+      result = eng.ToolResult.TOOLRESULT_OK;
+    } else if (editorModeState.active && toolState.activeToolId === 'clear') {
       // CLEAR removes a whole structure through the engine, then restores the selected cell to bare dirt.
       micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY);
       micropolisReactive.poke.setTile(tileX, tileY, eng.Tiles.DIRT.value);
@@ -944,9 +959,8 @@
 
     switch (key) {
 
-      case " ": // space
+      case " ": // Space is deliberately unbound: it must never rotate or mutate map tiles.
         event.preventDefault();
-        void commandBus.dispatchShortcut(shortcutFromKeyboardEvent(event), commandContext(event));
         break;
 
       case "ArrowLeft":

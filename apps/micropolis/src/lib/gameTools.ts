@@ -1,5 +1,6 @@
 import type { EditingTool, MainModule } from '../types/micropolisengine.d.js';
 import { civicFacilityCatalog } from './smcity/civicFacilities';
+import type { ScenarioData } from './smcity/scenarioData';
 
 export type AgriculturalFarmToolType = 'mar' | 'ele' | 'cer' | 'vit';
 export type AgriculturalFarmToolMode = 'bio' | 'conv';
@@ -197,6 +198,28 @@ export function civicFacilityTypeForTool(id: string): string | null {
 	return civicFacilityCatalog.find((facility) =>
 		`civic-${facility.id.slice(4).toLowerCase().replace(/_/g, '-')}` === id
 	)?.id ?? null;
+}
+
+export interface ScenarioBuildingFootprint {
+	kind: 'agricultural' | 'civic';
+	x: number;
+	y: number;
+}
+
+/** Resolve any clicked tile in a scenario-managed 3×3 building to its placement centre. */
+export function findScenarioBuildingAtTile(
+	data: Pick<ScenarioData, 'agriculturalZones' | 'civicFacilities'>,
+	x: number,
+	y: number
+): ScenarioBuildingFootprint | null {
+	const civic = Object.values(data.civicFacilities ?? {}).find((facility) =>
+		Math.abs(facility.x - x) <= 1 && Math.abs(facility.y - y) <= 1
+	);
+	if (civic) return { kind: 'civic', x: civic.x, y: civic.y };
+	const agricultural = Object.values(data.agriculturalZones ?? {}).find((zone) =>
+		Math.abs(zone.x - x) <= 1 && Math.abs(zone.y - y) <= 1
+	);
+	return agricultural ? { kind: 'agricultural', x: agricultural.x, y: agricultural.y } : null;
 }
 
 export const GAME_TOOLS: ToolDef[] = GAME_TOOL_GROUPS.flatMap((g) => g.tools);

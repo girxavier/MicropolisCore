@@ -39,6 +39,15 @@
 		const sim = micropolisReactive.attachedSimulator;
 		sim?.setGameSpeed(index);
 		sim?.setPaused(false);
+		micropolisReactive.syncFromEngine();
+		mobileOpen = false;
+	}
+
+	function togglePause() {
+		const sim = micropolisReactive.attachedSimulator;
+		if (!sim || editorModeState.active) return;
+		sim.setPaused(!sim.paused);
+		micropolisReactive.syncFromEngine();
 		mobileOpen = false;
 	}
 
@@ -193,6 +202,11 @@
 			</div>
 		{/if}
 	{:else}
+		<div class="tool-group-label">Simulation</div>
+		<button type="button" class="tool-item pause-toggle" class:active={micropolisReactive.simPaused}
+			aria-pressed={micropolisReactive.simPaused} onclick={togglePause}>
+			<span class="tool-key">0:</span><span class="tool-name">{micropolisReactive.simPaused ? 'REPRENDRE' : 'PAUSE'}</span>
+		</button>
 		<div class="tool-group-label">Vitesse du jeu</div>
 		{#each [{ index: 0, label: 'Lente · 58 s/mois' }, { index: 1, label: 'Normale · 29 s/mois' }, { index: 2, label: 'Rapide · 10 s/mois' }] as speed}
 			<button type="button" class="tool-item" class:active={micropolisReactive.gameSpeedIndex === speed.index} onclick={() => selectSpeed(speed.index)}>

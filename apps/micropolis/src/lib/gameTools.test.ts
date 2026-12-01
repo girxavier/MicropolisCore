@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, civicFacilityToolForType, civicFacilityTypeForTool, resolveDirectBuildingCenterTile, toolFootprintAtCenter } from './gameTools';
+import { agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, civicFacilityToolForType, civicFacilityTypeForTool, findScenarioBuildingAtTile, resolveDirectBuildingCenterTile, toolFootprintAtCenter } from './gameTools';
 
 describe('toolFootprintAtCenter', () => {
 	it('1×1 tools sit on the hovered tile', () => {
@@ -78,5 +78,29 @@ describe('civic facility construction tools', () => {
 	it('rejects unknown civic facility IDs', () => {
 		expect(civicFacilityToolForType('CIV.UNKNOWN')).toBeNull();
 		expect(civicFacilityTypeForTool('civic-unknown')).toBeNull();
+	});
+});
+
+
+describe('scenario-managed building demolition lookup', () => {
+	it('resolves any tile of administration and public-service facilities to the full 3×3 placement', () => {
+		const data = {
+			civicFacilities: {
+				'40,50': { id: '40,50', typeId: 'CIV.ADMIN', x: 40, y: 50 },
+				'60,70': { id: '60,70', typeId: 'CIV.FIRE', x: 60, y: 70 }
+			},
+			agriculturalZones: {}
+		} as never;
+		expect(findScenarioBuildingAtTile(data, 39, 49)).toEqual({ kind: 'civic', x: 40, y: 50 });
+		expect(findScenarioBuildingAtTile(data, 61, 71)).toEqual({ kind: 'civic', x: 60, y: 70 });
+	});
+
+	it('resolves agricultural parcels across their whole 3×3 footprint', () => {
+		const data = {
+			civicFacilities: {},
+			agriculturalZones: { '20,30': { id: '20,30', x: 20, y: 30, level: 2 } }
+		} as never;
+		expect(findScenarioBuildingAtTile(data, 19, 31)).toEqual({ kind: 'agricultural', x: 20, y: 30 });
+		expect(findScenarioBuildingAtTile(data, 17, 30)).toBeNull();
 	});
 });

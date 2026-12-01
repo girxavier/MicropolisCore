@@ -145,7 +145,7 @@ function createMicropolisCommands(): Command<MicropolisCommandContext>[] {
       label: 'Toggle Cellular Automata',
       icon: 'heat',
       context: ['view', 'keyboard', 'pie-menu', 'llm'],
-      shortcut: ' ',
+      // No keyboard shortcut: Space is reserved as an inert key to protect the map.
       policy: { risk: 'reversible', allowLLM: true, requiresApproval: true },
       enabled: hasView,
       preview: ({ simulator }) => ({
