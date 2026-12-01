@@ -5,7 +5,7 @@
  * map's population or land value: every reference mayor starts identically.
  */
 export const REFERENCE_CITY_IDS = ['marseille', 'gap', 'orleans', 'brest', 'toulouse'] as const;
-export const REFERENCE_CITY_STARTING_FUNDS = 250_000;
+export const REFERENCE_CITY_STARTING_FUNDS = 1_000_000;
 export const REFERENCE_CITY_STARTING_TAX = 5;
 
 export function calculateReferenceStartingFunds(): number {
