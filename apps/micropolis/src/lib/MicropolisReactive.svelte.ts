@@ -13,9 +13,10 @@ import type { MicropolisSimulator } from './MicropolisSimulator';
 import { heapU16FromEmscriptenModule } from './wasm/heap';
 import { commandBus } from './CommandBus';
 import { computeAnnualCityClimateIndex, computeMapCellTemperatures, computeMapCityClimateIndex } from './smcity/urbanClimate';
-import { advanceAgriculturalDevelopment, changeAgriculturalAssignment, getAnnualClimateIndices, type AgriculturalSpecializationId, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
+import { advanceAgriculturalDevelopment, changeAgriculturalAssignment, getAnnualClimateIndices, type AgriculturalSpecializationId, getScenarioTypeProperties, getScenarioZoneLock, loadScenarioData, recordMonthlyClimateIndex, saveScenarioData, normalizeScenarioId, updateScenarioTypeProperty, updateScenarioZoneLock } from './smcity/scenarioData';
 import { resolveConstructionTypeFromTileId } from './smcity/constructionCatalog';
 import { simulateAgriculturalMonth, persistAgriculturalMonthResult, type MonthlyAgriculturalSimulation } from './smcity/agriculturalSimulation';
+import { assessCivicFacilityNeeds, calculateCivicWellbeing, getCivicFacilitySpec, type CivicFacilityNeed } from './smcity/civicFacilities';
 import { applyMonthlyCityPressureModifiers, calculateMonthlyCityPressureModifiers, type CityAttractivenessInputs, type CityPressureModifiers } from './smcity/cityAttractiveness';
 import {
 	dismissClimatePublication as dismissStoredClimatePublication,
@@ -68,7 +69,6 @@ let messageY = $state(0);
 let messagePicture = $state(false);
 let messageImportant = $state(false);
 
-let budgetModalRequested = $state(false);
 
 export type MicropolisZoneStatus =
 	| { visible: false }
@@ -108,6 +108,8 @@ const ZERO_PRESSURE_MODIFIERS: CityPressureModifiers = { residential: 0, commerc
 let monthlyPressureModifiers = $state<CityPressureModifiers>({ ...ZERO_PRESSURE_MODIFIERS });
 let appliedPressureModifiers = $state<CityPressureModifiers>({ ...ZERO_PRESSURE_MODIFIERS });
 let latestAgriculturalMonth = $state<MonthlyAgriculturalSimulation | null>(null);
+let civicFacilityNeeds = $state<CivicFacilityNeed[]>([]);
+let budgetVoteNoticeYear = $state<number | null>(null);
 let monthlyCityHistory = $state<Array<{ key: string; year: number; month: number; rPressure: number; cPressure: number; iPressure: number; aPressure: number; rActivity: number; cActivity: number; iActivity: number; population: number; pollution: number; treasury: number; temperature: number | null; climateIndex: number | null; sunshine: number | null; localProductionTonnes: number; importsTonnes: number; productionMAR: number; productionELE: number; productionCER: number; productionVIT: number; harvestDate: string | null }>>([]);
 let statisticsModalRequested = $state(false);
 const MONTHLY_HISTORY_PREFIX = 'smcity:monthly-history:v1:';
@@ -118,11 +120,11 @@ function loadCityHistory(id: string) {
 	if (typeof localStorage === 'undefined') return [];
 	try {
 		const parsed = JSON.parse(localStorage.getItem(cityHistoryKey(id)) ?? '[]');
-		return Array.isArray(parsed) ? parsed.slice(-12) : [];
+		return Array.isArray(parsed) ? parsed.sort((a, b) => a.year - b.year || a.month - b.month) : [];
 	} catch { return []; }
 }
 
-let statisticsInitialTab = $state<'statistics' | 'cartography'>('statistics');
+let statisticsInitialTab = $state<'statistics' | 'cartography' | 'budget'>('statistics');
 
 function syncFromEngine(): void {
 	const m = attachedSimulator?.micropolis;
@@ -228,6 +230,38 @@ function applyScenarioZoneLocks(data: ReturnType<typeof loadScenarioData>): void
 	zoneLockRevision++;
 }
 
+/** Merge scenario-managed custom facilities with native Micropolis civic buildings. */
+function getCivicFacilityPlacements(data: ReturnType<typeof loadScenarioData>) {
+	const placements = Object.values(data.civicFacilities ?? {});
+	const known = new Set(placements.map((facility) => `${facility.x},${facility.y}`));
+	const map = attachedSimulator?.mapData;
+	const module = attachedSimulator?.micropolisengine;
+	if (!map || !module) return placements;
+	const zoneBit = module.MapTileBits.ZONEBIT.value;
+	for (let x = 0; x < module.WORLD_W; x++) {
+		for (let y = 0; y < module.WORLD_H; y++) {
+			const tile = map[x * module.WORLD_H + y] ?? 0;
+			if ((tile & zoneBit) === 0) continue;
+			const typeId = resolveConstructionTypeFromTileId(tile);
+			const key = `${x},${y}`;
+			if (typeId?.startsWith('CIV.') && !known.has(key)) {
+				placements.push({ id: `native:${key}`, typeId, x, y });
+			}
+		}
+	}
+	return placements;
+}
+
+function refreshCivicFacilityDemand(): void {
+	const engine = attachedSimulator?.micropolis;
+	const scenarioId = cityFileName || attachedSimulator?.cityFileName || engine?.cityName || 'default';
+	const scenario = loadScenarioData(scenarioId);
+	const population = engine
+		? Math.max(0, (engine.resPop + 8 * (engine.comPop + engine.indPop)) * 20)
+		: cityPop;
+	civicFacilityNeeds = assessCivicFacilityNeeds(population, getCivicFacilityPlacements(scenario));
+}
+
 function refreshLocalClimateTemperatureField(): void {
 	const simulator = attachedSimulator;
 	if (!simulator?.mapData || simulator.mapData.length !== 12000) return;
@@ -322,6 +356,7 @@ class MicropolisReactiveCallback {
 		syncFromEngine();
 		resetMopAtlasSelectors();
 		refreshCityClimateIndex();
+		refreshCivicFacilityDemand();
 		mapRevision++;
 	}
 
@@ -334,6 +369,7 @@ class MicropolisReactiveCallback {
 		syncFromEngine();
 		resetMopAtlasSelectors();
 		refreshCityClimateIndex();
+		refreshCivicFacilityDemand();
 		mapRevision++;
 	}
 
@@ -346,6 +382,7 @@ class MicropolisReactiveCallback {
 		demandA = monthlyCityHistory.at(-1)?.aPressure ?? 0;
 		syncFromEngine();
 		resetMopAtlasSelectors();
+		refreshCivicFacilityDemand();
 		mapRevision++;
 	}
 
@@ -410,9 +447,8 @@ class MicropolisReactiveCallback {
 	}
 
 	showBudgetAndWait(_micropolis: Micropolis | null, _callbackVal: unknown): void {
-		budgetModalRequested = true;
-		attachedSimulator?.setPaused(true);
-		budgetRevision++;
+		// The blocking annual-budget modal has been replaced by the permanent
+		// Budget tab. Never pause the game from this legacy callback.
 	}
 
 	showZoneStatus(
@@ -445,13 +481,15 @@ class MicropolisReactiveCallback {
 			tileId,
 			constructionTypeId: (() => {
 				const scenarioId = cityFileName || engine?.cityName || 'default';
-				const agriculturalZone = Object.values(loadScenarioData(scenarioId).agriculturalZones ?? {})
+				const scenario = loadScenarioData(scenarioId);
+				const agriculturalZone = Object.values(scenario.agriculturalZones ?? {})
 					.find((zone) => Math.abs(zone.x - x) <= 1 && Math.abs(zone.y - y) <= 1);
-				return agriculturalZone
-					? (agriculturalZone.specialization && agriculturalZone.productionMode
-						? `A.${agriculturalZone.specialization}.D${Math.max(1, agriculturalZone.level)}.${agriculturalZone.productionMode}`
-						: 'A.ZONE.D0')
-					: resolveConstructionTypeFromTileId(tileId);
+				if (agriculturalZone) return agriculturalZone.specialization && agriculturalZone.productionMode
+					? `A.${agriculturalZone.specialization}.D${Math.max(1, agriculturalZone.level)}.${agriculturalZone.productionMode}`
+					: 'A.ZONE.D0';
+				const civicFacility = Object.values(scenario.civicFacilities ?? {})
+					.find((facility) => Math.abs(facility.x - x) <= 1 && Math.abs(facility.y - y) <= 1);
+				return civicFacility?.typeId ?? resolveConstructionTypeFromTileId(tileId);
 			})()
 		};
 	}
@@ -489,19 +527,28 @@ class MicropolisReactiveCallback {
 	updateDate(_micropolis: Micropolis | null, _callbackVal: unknown, year: number, month: number): void {
 		cityYear = year;
 		cityMonth = month;
+		// Unsubmitted November/December drafts expire at the January rollover.
+		if (month === 0 && typeof localStorage !== 'undefined') {
+			localStorage.removeItem(`smcity:annual-budget:v2:${normalizeScenarioId(cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default')}`);
+		}
 		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
 		const engine = attachedSimulator?.micropolis;
 		let scenario = loadScenarioData(scenarioId);
-		// The native engine normally requests the annual budget from collectTax().
-		// Keep a date-driven UI fallback as well: some city states do not reach that
-		// callback reliably, but the council must still meet once every December.
-		// A saved pending vote prevents the December prompt from reopening.
-		if (month === 11 && engine && !scenario.pendingAnnualBudget && !budgetModalRequested
-			&& (engine.resPop + engine.comPop + engine.indPop) > 0) {
-			budgetModalRequested = true;
-			attachedSimulator?.setPaused(true);
-			budgetRevision++;
+		// Each operating facility consumes a recurring share of the municipal budget.
+		// Annual maintenance is spread evenly over the twelve simulated months.
+		if (engine) {
+			// Keep the headline population synchronized with the engine census
+			// on every simulated month, not only when the city view is reattached.
+			cityPop = engine.cityPop;
+			const monthlyCivicMaintenance = Object.values(scenario.civicFacilities ?? {}).reduce(
+				(total, facility) => total + (getCivicFacilitySpec(facility.typeId)?.annualMaintenanceCost ?? 0) / 12,
+				0
+			);
+			if (monthlyCivicMaintenance > 0) { engine.setFunds(engine.totalFunds - monthlyCivicMaintenance); totalFunds = engine.totalFunds; }
 		}
+		refreshCivicFacilityDemand();
+		// December carries a highlighted, actionable announcement in the message
+		// strip. It opens the permanent Budget tab without interrupting simulation.
 		// A December vote is only a pending decision. It is committed at the
 		// first date callback of its effective year (January), never in December.
 		const pendingBudget = scenario.pendingAnnualBudget;
@@ -523,6 +570,7 @@ class MicropolisReactiveCallback {
 				municipalPolicy: { ...pendingBudget.municipalPolicy }
 			};
 			syncFromEngine();
+			budgetRevision++;
 		}
 		const scenarioBeforeAdvance = scenario;
 		const advanced = advanceAgriculturalDevelopment(scenario, demandA);
@@ -604,8 +652,51 @@ class MicropolisReactiveCallback {
 			const fireQuality = bounded(engine.fireEffect / Math.max(1, module?.MAX_FIRE_STATION_EFFECT ?? engine.fireEffect));
 			const cultureCoverage = bounded(engine.churchPop / Math.max(1, population * 0.05));
 			const leisureCoverage = bounded(engine.stadiumPop / Math.max(1, population * 0.08));
-			const publicServicesQuality = (policeQuality + fireQuality + cultureCoverage + leisureCoverage) / 4;
+			// Civic facilities count only when the city can actually keep them operating.
+			// The voted education/culture/leisure allocations progressively improve
+			// their effective service quality instead of treating a building as fully
+			// useful merely because its sprite exists on the map.
+			const civicWellbeing = calculateCivicWellbeing(population, getCivicFacilityPlacements(scenario));
+			const civicFunding = (
+				(scenario.municipalBudgetPolicy?.education ?? 15) +
+				(scenario.municipalBudgetPolicy?.culture ?? 15) +
+				(scenario.municipalBudgetPolicy?.leisure ?? 15)
+			) / 300;
+			const maintainedCivicQuality = civicWellbeing * (0.25 + 0.75 * civicFunding);
+			const publicServicesQuality = bounded(
+				policeQuality * 0.25 + fireQuality * 0.25 + roadQuality * 0.15 +
+				cultureCoverage * 0.10 + leisureCoverage * 0.10 + maintainedCivicQuality * 0.15
+			);
+			// Commercial life is more than the number of shops: it also depends on
+			// whether residents can actually obtain goods, especially food supplied
+			// by local agriculture and imports.
+			const commercialDensity = bounded((engine.comPop * 8) / Math.max(1, population * 0.12));
+			const foodSupplyCoverage = bounded((localProduction + importedFood) / Math.max(1, foodNeedTonnes));
+			const commercialServicesQuality = bounded(commercialDensity * 0.55 + foodSupplyCoverage * 0.45);
+			// Work is a prerequisite, not a fourth attractiveness pillar: private
+			// jobs come from commercial and industrial activity; civic facility
+			// coverage is a conservative proxy for public-service employment.
+			const privateEmploymentCoverage = bounded((engine.comPop + engine.indPop) * 8 / Math.max(1, population * 0.45));
+			const employmentAvailability = bounded(privateEmploymentCoverage * 0.85 + civicWellbeing * 0.15);
+			// The third residential signal measures the lived urban environment:
+			// long-term city climate, confirmed severe weather events, pollution
+			// and the actual share of green land visible on the map.
+			let greenTiles = 0;
+			if (map) {
+				for (let index = 0; index < map.length; index += 1) {
+					const typeId = resolveConstructionTypeFromTileId(map[index]);
+					if (typeId === 'LAND.TREE' || typeId === 'LAND.FOREST' || typeId === 'LAND.PARK') greenTiles += 1;
+				}
+			}
+			const natureCoverage = bounded(greenTiles / Math.max(1, map?.length ?? 12000) / 0.18);
+			const climateEvents = loadClimatePublicationState(scenarioId).activeEvents;
 			const pressureInputs: CityAttractivenessInputs = {
+				urbanWellbeing: {
+					climateIndex: cityClimateIndex ?? 0,
+					severeClimateEvents: climateEvents.map(event => event.kind),
+					pollutionQuality: 1 - bounded(engine.pollutionAverage / 255),
+					natureCoverage
+				},
 				policy: scenario.municipalPolicy,
 				climate: {
 					minimumTemperatureC: monthlyMinimum,
@@ -615,8 +706,9 @@ class MicropolisReactiveCallback {
 				},
 				residential: {
 					publicServicesQuality,
-					housingAffordability: 1 - landValue,
-					taxAffordability: 1 - bounded(engine.cityTax / 20)
+					commercialServicesQuality,
+					taxRate: engine.cityTax,
+					employmentAvailability
 				},
 				commercial: {
 					populationDemand: bounded(population / 50000),
@@ -674,8 +766,17 @@ class MicropolisReactiveCallback {
 			productionVIT: agriculturalResult?.productionTonnesByType.VIT ?? 0,
 			harvestDate: agriculturalResult?.harvestDate ?? null
 		};
-		monthlyCityHistory = [...monthlyCityHistory.filter(item => item.key !== key), row].slice(-12);
-		if (typeof localStorage !== 'undefined') localStorage.setItem(cityHistoryKey(scenarioId), JSON.stringify(monthlyCityHistory));
+		// Keep every monthly snapshot for this city so long-term trends remain available.
+		monthlyCityHistory = [...monthlyCityHistory.filter(item => item.key !== key), row]
+			.sort((a, b) => a.year - b.year || a.month - b.month);
+		if (typeof localStorage !== 'undefined') {
+			try {
+				localStorage.setItem(cityHistoryKey(scenarioId), JSON.stringify(monthlyCityHistory));
+			} catch (error) {
+				// Preserve in-memory data if browser storage is full or unavailable.
+				console.warn('SmCity: impossible de sauvegarder l’historique mensuel complet.', error);
+			}
+		}
 		historyRevision++;
 	}
 
@@ -819,7 +920,6 @@ export interface MicropolisReactiveSnapshot {
 	messageY: number;
 	messagePicture: boolean;
 	messageImportant: boolean;
-	budgetModalRequested: boolean;
 	zoneStatus: MicropolisZoneStatus;
 	cityPop: number;
 	cityScore: number;
@@ -956,6 +1056,15 @@ export const micropolisReactive = {
 		const data = loadScenarioData(scenarioId);
 		if (Object.keys(data.agriculturalZones ?? {}).length === 0) return;
 		saveScenarioData({ ...data, agriculturalZones: {}, updatedAt: new Date().toISOString() });
+		mapRevision++;
+	},
+
+	clearScenarioCivicFacilities(): void {
+		const scenarioId = cityFileName || attachedSimulator?.cityFileName || attachedSimulator?.micropolis?.cityName || 'default';
+		const data = loadScenarioData(scenarioId);
+		if (Object.keys(data.civicFacilities ?? {}).length === 0) return;
+		saveScenarioData({ ...data, civicFacilities: {}, updatedAt: new Date().toISOString() });
+		civicFacilityNeeds = [];
 		mapRevision++;
 	},
 
@@ -1181,13 +1290,10 @@ export const micropolisReactive = {
 		doBudget(): void {
 			requireMicropolis().doBudget();
 			syncFromEngine();
-			budgetModalRequested = false;
 		},
 		applyBudget(): void {
 			requireMicropolis().applyBudget();
 			syncFromEngine();
-			budgetModalRequested = false;
-			attachedSimulator?.setPaused(false);
 		},
 		setAutoBudget(enabled: boolean): void {
 			requireMicropolis().setAutoBudget(enabled);
@@ -1201,16 +1307,6 @@ export const micropolisReactive = {
 
 	registerMapPan(handler: ((x: number, y: number) => void) | null): void {
 		mapPanHandler = handler;
-	},
-
-	voteAnnualBudget(): void {
-		// The engine's current budget remains untouched. The approved proposal
-		// is stored in scenario data and applied by updateDate in January.
-		budgetModalRequested = false;
-		attachedSimulator?.setPaused(false);
-	},
-	clearBudgetModalRequest(): void {
-		budgetModalRequested = false;
 	},
 
 	clearZoneStatus(): void {
@@ -1247,11 +1343,19 @@ export const micropolisReactive = {
 	},
 	get demandA() { return demandA; },
 	get latestAgriculturalMonth() { return latestAgriculturalMonth; },
+	get civicFacilityNeeds() { return civicFacilityNeeds; },
 	get monthlyCityHistory() { void historyRevision; return monthlyCityHistory; },
 	get statisticsModalRequested() { return statisticsModalRequested; },
 	get statisticsInitialTab() { return statisticsInitialTab; },
-	openStatistics(view: 'statistics' | 'cartography' = 'statistics'): void { statisticsInitialTab = view; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
-	closeStatistics(): void { statisticsModalRequested = false; if (!budgetModalRequested) attachedSimulator?.setPaused(false); },
+	get annualBudgetNoticeYear() { return cityMonth === 11 ? cityYear : null; },
+	get budgetVoteNoticeYear() { return budgetVoteNoticeYear; },
+	announceBudgetVote(year: number): void { budgetVoteNoticeYear = year; },
+	dismissBudgetVoteNotice(): void { budgetVoteNoticeYear = null; },
+	openStatistics(view: 'statistics' | 'cartography' | 'budget' = 'statistics'): void { statisticsInitialTab = view; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
+	openAnnualBudget(): void { statisticsInitialTab = 'budget'; statisticsModalRequested = true; attachedSimulator?.setPaused(true); },
+	refreshBudgetPanel(): void { budgetRevision++; },
+	refreshCivicFacilityNeeds(): void { refreshCivicFacilityDemand(); },
+	closeStatistics(): void { statisticsModalRequested = false; attachedSimulator?.setPaused(false); },
 	get gameLevel() {
 		return gameLevel;
 	},
@@ -1302,9 +1406,6 @@ export const micropolisReactive = {
 	},
 	get messageImportant() {
 		return messageImportant;
-	},
-	get budgetModalRequested() {
-		return budgetModalRequested;
 	},
 	get zoneStatus() {
 		return zoneStatus;
@@ -1375,7 +1476,6 @@ export const micropolisReactive = {
 			messageY,
 			messagePicture,
 			messageImportant,
-			budgetModalRequested,
 			zoneStatus,
 			cityPop,
 			cityScore,

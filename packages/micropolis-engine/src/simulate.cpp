@@ -567,9 +567,14 @@ void Micropolis::setCommonInits()
 void Micropolis::setValves()
 {
     /// @todo Break the tax table out into configurable parameters.
+    // SmCity keeps Micropolis' original tax-driven valve mechanism, but
+    // uses a much more progressive curve. The classic table punished each
+    // additional tax point so sharply that ordinary public-service funding
+    // could not compensate for it. Residential demand is now also balanced
+    // monthly against the actual quality of public and commercial services.
     static const short taxTable[21] = {
-        200, 150, 120, 100, 80, 50, 30, 0, -10, -40, -100,
-        -150, -200, -250, -300, -350, -400, -450, -500, -550, -600,
+        120, 100, 80, 60, 45, 30, 15, 0, -8, -18, -32,
+        -48, -65, -82, -100, -118, -136, -154, -172, -190, -208,
     };
     static const float extMarketParamTable[3] = {
         1.2f, 1.1f, 0.98f,

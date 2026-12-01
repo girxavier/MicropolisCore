@@ -23,10 +23,25 @@ export interface MonthlyCityClimate {
 export interface CityAttractivenessInputs {
   climate: MonthlyCityClimate;
   policy?: MunicipalPolicy;
+  urbanWellbeing: {
+    /** City-wide climate index: positive values warm the city, negative values cool it. */
+    climateIndex: number;
+    /** Number of currently active severe weather events, weighted by event type. */
+    severeClimateEvents: Array<'heat' | 'warm-night' | 'cold' | 'rain' | 'flood' | 'snow' | 'snow-traffic' | 'drought'>;
+    /** 0 = heavily polluted, 1 = clean air and surroundings. */
+    pollutionQuality: number;
+    /** Share of urban space with trees, forest, parks and other green land, 0..1. */
+    natureCoverage: number;
+  };
   residential: {
+    /** Actual public-service coverage and operating quality, normalized to 0..1. */
     publicServicesQuality: number;
-    housingAffordability: number;
-    taxAffordability: number;
+    /** Availability and supply quality of shops and everyday services, including food. */
+    commercialServicesQuality: number;
+    /** Current local tax rate in percentage points (0..20). */
+    taxRate: number;
+    /** Share of the resident workforce for which the city has a job, 0..1. */
+    employmentAvailability: number;
   };
   commercial: {
     populationDemand: number;
@@ -61,12 +76,12 @@ export interface CityPressureValues extends CityPressureModifiers {
 }
 
 export const CITY_ATTRACTIVENESS_RULES = {
-  /** A maximum +/-300 point correction on Micropolis' +/-1500 pressure scale. */
-  maximumModifier: 300,
-  /** A new month contributes 35%; 65% of last month's modifier is retained. */
-  monthlyResponse: 0.35,
-  /** R: services matter most; expensive housing and taxes deter households. */
-  residentialWeights: { services: 0.35, housing: 0.25, taxes: 0.20, climate: 0.20 },
+  /** A maximum +/-220 point correction on Micropolis' +/-1500 pressure scale. */
+  maximumModifier: 220,
+  /** Slow monthly response: 12% of the new signal, 88% retained from last month. */
+  monthlyResponse: 0.12,
+  /** Three equal pillars: money, service quality, and urban wellbeing. */
+  residentialWeights: { money: 1 / 3, services: 1 / 3, urbanWellbeing: 1 / 3 },
   /** C: customers and access lead; local and imported goods both supply shops. */
   commercialWeights: { population: 0.30, access: 0.25, localGoods: 0.20, imports: 0.10, climate: 0.15 },
   /** I: available workers and market access are the strongest location signals. */
@@ -139,7 +154,6 @@ export function calculateMonthlyCityPressureModifiers(
     industrial: clamp(baseClimate.industrial + climateBonus, 0, 1),
     agricultural: clamp(baseClimate.agricultural + climateBonus, 0, 1)
   };
-  const housingBonus = policy.housing === 'affordable' ? 0.12 : policy.housing === 'market' ? -0.08 : 0;
   const localEconomyBonus = policy.economy === 'local' ? 0.12 : 0;
   const exportEconomyBonus = policy.economy === 'export' ? 0.12 : 0;
   const mobilityBonus = policy.mobility === 'public' ? 0.12 : policy.mobility === 'road' ? 0.07 : 0;
@@ -149,13 +163,78 @@ export function calculateMonthlyCityPressureModifiers(
   const i = CITY_ATTRACTIVENESS_RULES.industrialWeights;
   const a = CITY_ATTRACTIVENESS_RULES.agriculturalWeights;
 
+  // The money pillar measures taxation alone. Five percent is the neutral
+  // reference point; above it, the burden grows progressively rather than
+  // linearly. Service quality is assessed separately in its own equal pillar.
+  if (!Number.isFinite(input.residential.taxRate) || input.residential.taxRate < 0 || input.residential.taxRate > 20) {
+    throw new RangeError('taxRate must be between 0 and 20');
+  }
+  // Urban wellbeing is a distinct third pillar: the long-term city climate
+  // index, recent severe events, air quality and green-space coverage.
+  if (!Number.isFinite(input.urbanWellbeing.climateIndex)) throw new RangeError('climateIndex must be finite');
+  const climateIndex = input.urbanWellbeing.climateIndex;
+  // A moderate positive city index is already a warming signal; both strong
+  // warming and strong cooling reduce comfort, with greater sensitivity to heat.
+  const climateStress = clamp(
+    Math.max(0, climateIndex - 5) / 55 + Math.max(0, -climateIndex - 25) / 100,
+    0, 1
+  );
+  const eventPenalty: Record<(typeof input.urbanWellbeing.severeClimateEvents)[number], number> = {
+    heat: 0.12, 'warm-night': 0.07, cold: 0.07, rain: 0.025,
+    flood: 0.18, snow: 0.035, 'snow-traffic': 0.08, drought: 0.10
+  };
+  const eventStress = clamp(input.urbanWellbeing.severeClimateEvents.reduce(
+    (total, kind) => total + eventPenalty[kind], 0
+  ), 0, 0.65);
+  // Monthly weather and the long-term urban climate both belong to wellbeing.
+  // Adaptation policy improves the resident-facing climate score as well as
+  // the sector climate scores above; it must not silently bypass residential R.
+  // Long-term climate stress is independent from this month's policy-adjusted
+  // weather score. Keeping climateBonus only in monthlyWeatherComfort avoids
+  // counting the same adaptation decision twice in the wellbeing pillar.
+  const climateComfort = clamp(1 - climateStress, 0, 1);
+  const monthlyWeatherComfort = climate.residential;
+  const pollutionQuality = suitability(input.urbanWellbeing.pollutionQuality, 'pollutionQuality');
+  const natureCoverage = suitability(input.urbanWellbeing.natureCoverage, 'natureCoverage');
+  const urbanWellbeingScore = clamp(
+    climateComfort * 0.40 + monthlyWeatherComfort * 0.20 +
+    pollutionQuality * 0.22 + natureCoverage * 0.18 - eventStress,
+    0, 1
+  );
+
+  const publicServicesQuality = suitability(input.residential.publicServicesQuality, 'publicServicesQuality');
+  const commercialServicesQuality = suitability(input.residential.commercialServicesQuality, 'commercialServicesQuality');
+  const excessTax = clamp((input.residential.taxRate - 5) / 15, 0, 1);
+  const progressiveTaxBurden = Math.pow(excessTax, 1.5);
+  const employmentAvailability = suitability(input.residential.employmentAvailability, 'employmentAvailability');
+
+  // Convert the three equal residential pillars into signed contributions
+  // around a neutral midpoint. This makes improvements and deterioration
+  // measurable independently instead of scaling the whole neutral baseline.
+  const moneyScore = 1 - progressiveTaxBurden;
+  const servicesScore = clamp(
+    publicServicesQuality * 0.55 + commercialServicesQuality * 0.45,
+    0, 1
+  );
+  const residentialBalance = weightedScore([
+    [(moneyScore - 0.5) * 2, r.money],
+    [(servicesScore - 0.5) * 2, r.services],
+    [(urbanWellbeingScore - 0.5) * 2, r.urbanWellbeing]
+  ]);
+  // Employment is a constraint after the three equal pillars, not a fourth
+  // pillar. Scarce jobs limit the city's ability to attract newcomers. They
+  // must not, however, soften a negative balance and thereby hide departures.
+  const employmentGate = 0.35 + 0.65 * employmentAvailability;
+  const unemploymentPenalty = (1 - employmentAvailability) * 0.20;
+  const employmentAdjustedBalance = residentialBalance >= 0
+    ? residentialBalance * employmentGate
+    : residentialBalance;
+  const residentialScore = clamp(
+    0.5 + employmentAdjustedBalance * 0.5 - unemploymentPenalty,
+    0, 1
+  );
   const scores = {
-    residential: weightedScore([
-      [suitability(input.residential.publicServicesQuality, 'publicServicesQuality'), r.services],
-      [suitability(clamp(input.residential.housingAffordability + housingBonus, 0, 1), 'housingAffordability'), r.housing],
-      [suitability(input.residential.taxAffordability, 'taxAffordability'), r.taxes],
-      [climate.residential, r.climate]
-    ]),
+    residential: residentialScore,
     commercial: weightedScore([
       [suitability(input.commercial.populationDemand, 'populationDemand'), c.population],
       [suitability(clamp(input.commercial.accessibility + mobilityBonus, 0, 1), 'commercial accessibility'), c.access],

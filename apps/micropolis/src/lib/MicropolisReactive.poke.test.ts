@@ -374,7 +374,7 @@ describe('micropolisReactive poke / peek / memory', () => {
 			'simPaused', 'cityTax', 'mapRevision', 'budgetRevision',
 			'evaluationRevision', 'historyRevision',
 			'messageIndex', 'messageX', 'messageY', 'messagePicture', 'messageImportant',
-			'budgetModalRequested', 'zoneStatus', 'cityPop', 'cityScore', 'cityTime',
+			'zoneStatus', 'cityPop', 'cityScore', 'cityTime',
 			'worldWidth', 'worldHeight',
 		] as const;
 		for (const field of expectedFields) {

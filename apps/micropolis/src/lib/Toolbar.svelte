@@ -39,6 +39,15 @@
 		const sim = micropolisReactive.attachedSimulator;
 		sim?.setGameSpeed(index);
 		sim?.setPaused(false);
+		micropolisReactive.syncFromEngine();
+		mobileOpen = false;
+	}
+
+	function togglePause() {
+		const sim = micropolisReactive.attachedSimulator;
+		if (!sim || editorModeState.active) return;
+		sim.setPaused(!sim.paused);
+		micropolisReactive.syncFromEngine();
 		mobileOpen = false;
 	}
 
@@ -47,6 +56,7 @@
 		micropolisReactive.poke.clearMap();
 		micropolisReactive.clearScenarioZoneLocks();
 		micropolisReactive.clearScenarioAgriculturalZones();
+		micropolisReactive.clearScenarioCivicFacilities();
 		micropolisReactive.refreshCityClimateIndex();
 		micropolisReactive.syncFromEngine();
 		editorNotice = 'Carte réinitialisée.';
@@ -70,6 +80,7 @@
 		);
 		micropolisReactive.clearScenarioZoneLocks();
 		micropolisReactive.clearScenarioAgriculturalZones();
+		micropolisReactive.clearScenarioCivicFacilities();
 		micropolisReactive.refreshCityClimateIndex();
 		micropolisReactive.syncFromEngine();
 		lastGeneratedRiverFlow = config.river.enabled ? { from: config.river.from, to: config.river.to } : undefined;
@@ -105,6 +116,7 @@
 		micropolisReactive.poke.loadTerrainTiles(snapshot.width, snapshot.height, snapshot.tiles);
 		micropolisReactive.clearScenarioZoneLocks();
 		micropolisReactive.clearScenarioAgriculturalZones();
+		micropolisReactive.clearScenarioCivicFacilities();
 		micropolisReactive.refreshCityClimateIndex();
 		lastGeneratedRiverFlow = snapshot.riverFlow;
 		editorNotice = `Terrain chargé · ${snapshot.name}.`;
@@ -169,6 +181,7 @@
 						title={tool.label} onclick={() => selectTool(tool.id)}>
 						{#if tool.shortcut !== '—'}<span class="tool-key">{tool.shortcut}:</span>{/if}
 						<span class="tool-name">{tool.label}</span>
+						{#if tool.id.startsWith('civic-')}<span class="tool-cost">${tool.cost.toLocaleString('fr-FR')} $</span>{/if}
 					</button>
 				{/each}
 			</details>
@@ -189,6 +202,11 @@
 			</div>
 		{/if}
 	{:else}
+		<div class="tool-group-label">Simulation</div>
+		<button type="button" class="tool-item pause-toggle" class:active={micropolisReactive.simPaused}
+			aria-pressed={micropolisReactive.simPaused} onclick={togglePause}>
+			<span class="tool-key">0:</span><span class="tool-name">{micropolisReactive.simPaused ? 'REPRENDRE' : 'PAUSE'}</span>
+		</button>
 		<div class="tool-group-label">Vitesse du jeu</div>
 		{#each [{ index: 0, label: 'Lente · 58 s/mois' }, { index: 1, label: 'Normale · 29 s/mois' }, { index: 2, label: 'Rapide · 10 s/mois' }] as speed}
 			<button type="button" class="tool-item" class:active={micropolisReactive.gameSpeedIndex === speed.index} onclick={() => selectSpeed(speed.index)}>
@@ -432,6 +450,7 @@
 		color: #ffc840;
 	}
 
+	.tool-cost { color: #e8c47d; font-size: .68rem; font-variant-numeric: tabular-nums; margin-left: auto; }
 	.tool-name {
 		flex: 1 1 auto;
 		text-align: left;

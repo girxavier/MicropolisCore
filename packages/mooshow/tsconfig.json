@@ -6,9 +6,11 @@
     "outDir": "dist",
     "rootDir": "src",
     "strict": true,
+    "skipLibCheck": true,
     "declaration": true,
     "sourceMap": true,
-    "lib": ["ES2020", "DOM"]
+    "lib": ["ES2020", "DOM"],
+    "types": ["@webgpu/types"]
   },
   "include": ["src/**/*.ts"]
 }

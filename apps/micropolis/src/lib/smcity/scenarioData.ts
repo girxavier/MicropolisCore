@@ -73,6 +73,13 @@ export type AgriculturalMarketOrientations = Record<
   Partial<Record<AgriculturalDevelopmentLevel, AgriculturalMarketLocalShare>>
 >;
 
+export interface CivicFacilityPlacement {
+  id: string;
+  typeId: string;
+  x: number;
+  y: number;
+}
+
 export interface ScenarioData {
   schemaVersion: 1;
   scenarioId: string;
@@ -81,6 +88,8 @@ export interface ScenarioData {
   monthlyClimateIndices: Record<string, number>;
   lockedZones: Record<string, boolean>;
   agriculturalZones: Record<string, AgriculturalZone>;
+  /** Placed civic buildings, stored independently from their future atlas tile art. */
+  civicFacilities?: Record<string, CivicFacilityPlacement>;
   /** Local harvest reserve carried between simulated months, in tonnes. */
   agriculturalFoodStockTonnes?: number;
   /** Local-market share by crop specialization and development stage; export is the complement. */
@@ -119,11 +128,18 @@ export function createEmptyScenarioData(scenarioId: string): ScenarioData {
     monthlyClimateIndices: {},
     lockedZones: {},
     agriculturalZones: {},
+    civicFacilities: {},
     agriculturalMarketOrientations: {},
     municipalBudgetPolicy: { education: 15, culture: 15, leisure: 15 },
     monthlyPressureModifiers: { residential: 0, commercial: 0, industrial: 0, agricultural: 0 },
     municipalPolicy: { housing: 'balanced', economy: 'balanced', climate: 'balanced', agriculture: 'balanced', mobility: 'balanced' }
   };
+}
+
+/** The current budget remains active until year-end; only November and December prepare the next year. */
+export function isBudgetPreparationMonth(month: number): boolean {
+  if (!Number.isInteger(month) || month < 0 || month > 11) throw new RangeError('Invalid calendar month');
+  return month === 10 || month === 11;
 }
 
 export function scheduleAnnualBudget(data: ScenarioData, budget: PendingAnnualBudget): ScenarioData {
@@ -134,6 +150,27 @@ export function scheduleAnnualBudget(data: ScenarioData, budget: PendingAnnualBu
     throw new RangeError('Invalid annual budget proposal');
   }
   return { ...data, updatedAt: new Date().toISOString(), pendingAnnualBudget: { ...budget, municipalPolicy: { ...budget.municipalPolicy } } };
+}
+
+/** Record a civic facility placement; its atlas artwork can be added independently later. */
+export function upsertCivicFacility(data: ScenarioData, facility: CivicFacilityPlacement): ScenarioData {
+  if (!facility.id.trim() || !/^CIV\.[A-Z_]+$/.test(facility.typeId) ||
+      !Number.isInteger(facility.x) || !Number.isInteger(facility.y) ||
+      facility.x < 0 || facility.y < 0 || facility.x >= 120 || facility.y >= 100) {
+    throw new RangeError('Invalid civic facility placement');
+  }
+  const id = `${facility.x},${facility.y}`;
+  return {
+    ...data,
+    updatedAt: new Date().toISOString(),
+    civicFacilities: { ...(data.civicFacilities ?? {}), [id]: { ...facility, id } }
+  };
+}
+
+export function removeCivicFacility(data: ScenarioData, x: number, y: number): ScenarioData {
+  const civicFacilities = { ...(data.civicFacilities ?? {}) };
+  delete civicFacilities[`${x},${y}`];
+  return { ...data, updatedAt: new Date().toISOString(), civicFacilities };
 }
 
 export function normalizeScenarioId(value: string): string {
@@ -476,6 +513,7 @@ export function loadScenarioData(scenarioId: string): ScenarioData {
       monthlyClimateIndices: parsed.monthlyClimateIndices ?? {},
       lockedZones: parsed.lockedZones ?? {},
       agriculturalZones: parsed.agriculturalZones ?? {},
+      civicFacilities: parsed.civicFacilities ?? {},
       agriculturalFoodStockTonnes: Number.isFinite(parsed.agriculturalFoodStockTonnes) && (parsed.agriculturalFoodStockTonnes ?? 0) >= 0 ? parsed.agriculturalFoodStockTonnes : 0,
       agriculturalMarketOrientations: parsed.agriculturalMarketOrientations ?? {},
       municipalBudgetPolicy: parsed.municipalBudgetPolicy ?? { education: 15, culture: 15, leisure: 15 },

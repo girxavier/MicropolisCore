@@ -1,10 +1,45 @@
 <script lang="ts">
 	import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
+	import { toolState } from '$lib/ToolState.svelte';
+	import { civicFacilityToolForType } from '$lib/gameTools';
 
 	let expanded = $state(false);
 	const publication = $derived(micropolisReactive.climatePublication);
+	const budgetNoticeYear = $derived(micropolisReactive.annualBudgetNoticeYear);
+	const civicNeed = $derived(micropolisReactive.civicFacilityNeeds[0] ?? null);
 </script>
 
+{#if civicNeed}
+	<div class="publication-stack civic-need-stack">
+		<div class="message-bar civic-need" role="status" aria-live="polite">
+			<span class="publication-tag">DEMANDE DES HABITANTS</span>
+			<span class="civic-need-copy">{civicNeed.message}</span>
+			<span class="civic-need-cost">Construction : {civicNeed.constructionCost.toLocaleString('fr-FR')} $ · Entretien annuel : {civicNeed.annualMaintenanceCost.toLocaleString('fr-FR')} $</span>
+			<button class="civic-need-action" type="button" onclick={() => {
+				const tool = civicFacilityToolForType(civicNeed.typeId);
+				if (tool) toolState.setActiveTool(tool);
+			}}>Construire</button>
+		</div>
+	</div>
+{/if}
+{#if micropolisReactive.budgetVoteNoticeYear !== null}
+	<div class="publication-stack budget-vote-stack">
+		<div class="message-bar budget-vote" role="status" aria-live="polite">
+			<span class="publication-tag">CONSEIL MUNICIPAL</span>
+			<span class="budget-vote-copy">Le budget de {micropolisReactive.budgetVoteNoticeYear} a été voté. Il entrera en vigueur le 1er janvier.</span>
+			<button class="budget-vote-close" type="button" onclick={() => micropolisReactive.dismissBudgetVoteNotice()} aria-label="Fermer le message">×</button>
+		</div>
+	</div>
+{/if}
+{#if budgetNoticeYear !== null}
+	<div class="publication-stack budget-notice-stack">
+		<div class="message-bar important budget-notice" role="status" aria-live="polite">
+			<span class="publication-tag">CONSEIL MUNICIPAL</span>
+			<span class="budget-notice-copy">Le budget de {budgetNoticeYear + 1} se prépare. Les dépenses actuelles restent inchangées jusqu'au 31 décembre.</span>
+			<button class="budget-notice-action" type="button" onclick={() => micropolisReactive.openAnnualBudget()}>Préparer le budget {budgetNoticeYear + 1} →</button>
+		</div>
+	</div>
+{/if}
 {#if publication}
 	<div class="publication-stack">
 		<div
@@ -58,6 +93,21 @@
 		border-top-color: rgba(255, 120, 80, 0.75);
 		background: rgba(48, 16, 12, 0.96);
 	}
+	.civic-need-stack { border-top: 1px solid rgba(130, 190, 160, .45); }
+	.civic-need { flex-wrap: wrap; justify-content: space-between; background: rgba(12, 42, 34, .97); border-top-color: #6bbd9a; }
+	.civic-need-copy { flex: 1 1 20rem; text-align: left; }
+	.civic-need-cost { flex: 0 0 auto; color: #b6d9c6; font-size: .68rem; }
+	.civic-need-action { flex: 0 0 auto; border: 1px solid #78b99a; border-radius: 4px; padding: .3rem .6rem; background: #245c47; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+	.civic-need-action:hover { background: #31785d; }
+	.budget-vote-stack { border-top: 1px solid rgba(130, 190, 160, .45); }
+	.budget-vote { justify-content: space-between; background: rgba(12, 42, 34, .97); border-top-color: #6bbd9a; }
+	.budget-vote-copy { flex: 1 1 20rem; text-align: left; }
+	.budget-vote-close { border: 1px solid #78b99a; border-radius: 4px; background: #245c47; color: white; font: inherit; cursor: pointer; }
+	.budget-notice-stack { border-top: 1px solid rgba(255, 180, 90, .45); }
+	.budget-notice { flex-wrap: wrap; justify-content: space-between; background: rgba(62, 35, 10, .97); border-top-color: #e4a64d; }
+	.budget-notice-copy { flex: 1 1 20rem; text-align: left; }
+	.budget-notice-action { flex: 0 0 auto; border: 1px solid #e4b66e; border-radius: 4px; padding: .35rem .65rem; background: #9a5b1d; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+	.budget-notice-action:hover { background: #b8742c; }
 	.publication-tag {
 		flex: 0 0 auto;
 		max-width: 13rem;

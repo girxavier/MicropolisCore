@@ -20,7 +20,10 @@ import {
   updateAgriculturalMarketOrientation,
   updateMunicipalBudgetPolicy,
   updateMunicipalPolicy,
-  scheduleAnnualBudget
+  scheduleAnnualBudget,
+  isBudgetPreparationMonth,
+  upsertCivicFacility,
+  removeCivicFacility
 } from './scenarioData';
 
 describe('SmCity scenario data', () => {
@@ -96,6 +99,14 @@ describe('SmCity scenario data', () => {
     })).toThrow(RangeError);
   });
 
+  it('allows budget preparation only in November and December', () => {
+    expect(isBudgetPreparationMonth(9)).toBe(false);  // October
+    expect(isBudgetPreparationMonth(10)).toBe(true);  // November
+    expect(isBudgetPreparationMonth(11)).toBe(true);  // December
+    expect(isBudgetPreparationMonth(0)).toBe(false);  // January
+    expect(() => isBudgetPreparationMonth(12)).toThrow(RangeError);
+  });
+
   it('stages the December budget vote without changing active policies before January', () => {
     const initial = createEmptyScenarioData('orleans');
     const pending = scheduleAnnualBudget(initial, {
@@ -114,6 +125,20 @@ describe('SmCity scenario data', () => {
       effectiveYear: 2027, tax: 25, roads: 80, fire: 75, police: 90,
       education: 40, culture: 30, leisure: 25,
       municipalPolicy: initial.municipalPolicy!
+    })).toThrow(RangeError);
+  });
+
+  it('persists civic facility placements independently from tile artwork', () => {
+    const initial = createEmptyScenarioData('orleans');
+    const withSchool = upsertCivicFacility(initial, {
+      id: 'temporary', typeId: 'CIV.SCHOOL', x: 20, y: 30
+    });
+    expect(withSchool.civicFacilities?.['20,30']).toEqual({
+      id: '20,30', typeId: 'CIV.SCHOOL', x: 20, y: 30
+    });
+    expect(removeCivicFacility(withSchool, 20, 30).civicFacilities?.['20,30']).toBeUndefined();
+    expect(() => upsertCivicFacility(initial, {
+      id: 'bad', typeId: 'CIV.SCHOOL', x: 120, y: 30
     })).toThrow(RangeError);
   });
 

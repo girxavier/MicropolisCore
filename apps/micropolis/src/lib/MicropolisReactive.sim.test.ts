@@ -136,24 +136,19 @@ describe('micropolisReactive simulation and callbacks', () => {
 		expect(micropolisReactive.cityTax).toBe(micropolis.cityTax);
 	});
 
-	// --- Budget modal request lifecycle ---
+	// --- Non-blocking annual budget callback ---
 
-	it('showBudgetAndWait sets budgetModalRequested; clearBudgetModalRequest clears it', () => {
-		// Manually invoke the callback to simulate engine trigger
+	it('legacy showBudgetAndWait callback no longer opens a blocking modal', () => {
 		(micropolisReactive.engineCallback as unknown as Record<string, (...a: unknown[]) => void>)
 			.showBudgetAndWait?.(micropolis, {});
-		expect(micropolisReactive.budgetModalRequested).toBe(true);
-
-		micropolisReactive.clearBudgetModalRequest();
-		expect(micropolisReactive.budgetModalRequested).toBe(false);
+		expect(micropolisReactive.statisticsModalRequested).toBe(false);
 	});
 
-	it('poke.doBudget clears budgetModalRequested', () => {
+	it('poke.doBudget applies engine values without opening a budget modal', () => {
 		(micropolisReactive.engineCallback as unknown as Record<string, (...a: unknown[]) => void>)
 			.showBudgetAndWait?.(micropolis, {});
-		expect(micropolisReactive.budgetModalRequested).toBe(true);
 		micropolisReactive.poke.doBudget();
-		expect(micropolisReactive.budgetModalRequested).toBe(false);
+		expect(micropolisReactive.statisticsModalRequested).toBe(false);
 	});
 
 	// --- Zone status lifecycle ---

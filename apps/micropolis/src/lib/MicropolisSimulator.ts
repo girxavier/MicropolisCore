@@ -4,6 +4,7 @@ import type { MainModule } from '../types/micropolisengine.d.js';
 import type { Micropolis, Callback, JSCallback } from '../types/micropolisengine.d.js';
 import { loadMicropolisBrowserModule } from '$lib/wasm/browser';
 import { createMapMopViews } from '$lib/wasm/views';
+import { getReferenceCityStartingConditions } from '$lib/smcity/startingBudget';
 
 export let micropolisengine: MainModule | null = null;
 let sharedSimulator: MicropolisSimulator | null = null;
@@ -46,6 +47,14 @@ function citySaveId(value: string): string {
     const leaf = value.trim().replace(/\\/g, '/').split('/').pop() ?? '';
     return leaf.replace(/\.cty$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'scenario';
 }
+
+/** Browser saves use a separate WASM path so a user copy never overwrites a bundled reference city. */
+const REFERENCE_CITY_IDS = new Set(['marseille', 'gap', 'orleans', 'brest', 'toulouse']);
+
+export function browserCitySaveId(value: string): string {
+    const id = citySaveId(value);
+    return REFERENCE_CITY_IDS.has(id) ? `${id}-smcity` : id;
+}
 function encodeCityBytes(bytes: Uint8Array): string {
     let binary = '';
     const chunk = 0x8000;
@@ -87,7 +96,8 @@ export class MicropolisSimulator {
     private disposed: boolean = false;
     private isInitialized: boolean = false;
     private hasLoadedCity: boolean = false;
-    private editorSavedFunds: number | null = null;
+    private editorModeActive = false;
+    private editorWasPaused = false;
     private renderCallbacks: Set<() => void> = new Set();
   
     constructor() {
@@ -197,22 +207,24 @@ export class MicropolisSimulator {
         this.micropolis?.setPasses(this.keyPassesValues[safeSpeed]);
     }
 
-    /** Enter a frozen, no-budget editing session. */
+    /** Enter a frozen editing session; visibility changes cannot unlock simulation time. */
     enterEditorMode() {
         if (!this.micropolis) return;
-        if (this.editorSavedFunds === null) this.editorSavedFunds = this.micropolis.totalFunds;
+        if (!this.editorModeActive) this.editorWasPaused = this.paused;
+        this.editorModeActive = true;
         this.setPaused(true);
-        this.micropolis.setFunds(1_000_000_000);
     }
 
-    /** Restore the previous budget and resume normal simulation. */
+    /** Restore the real treasury and the pause state that existed before editing. */
     exitEditorMode(resumeSimulation = true) {
         if (!this.micropolis) return;
-        if (this.editorSavedFunds !== null) {
-            this.micropolis.setFunds(this.editorSavedFunds);
-            this.editorSavedFunds = null;
+        const wasEditing = this.editorModeActive;
+        this.editorModeActive = false;
+        if (resumeSimulation) {
+            const documentHidden = typeof document !== 'undefined' && document.hidden;
+            this.setPaused((wasEditing && this.editorWasPaused) || documentHidden);
         }
-        if (resumeSimulation) this.setPaused(false);
+        this.editorWasPaused = false;
     }
 
     resetFramesPerSecond() {
@@ -238,6 +250,8 @@ export class MicropolisSimulator {
       }
     
       setPaused(nowPaused: boolean) {
+        // A visibility callback or another UI surface must never resume time while editing.
+        if (!nowPaused && this.editorModeActive) return;
     
         const wasPaused = this.paused;
         this.paused = nowPaused;
@@ -294,12 +308,29 @@ export class MicropolisSimulator {
     listBrowserCitySaveSlots(): BrowserCitySaveSlot[] {
         if (typeof localStorage === 'undefined') return [];
         const slots: BrowserCitySaveSlot[] = [];
-        for (let index = 0; index < localStorage.length; index += 1) {
-            const key = localStorage.key(index);
-            if (!key?.startsWith(CITY_SAVE_PREFIX)) continue;
+        const builtInIds = new Set(this.cityFileNames.map((path) => citySaveId(path)));
+        // Migrate older same-name saves away from bundled paths. Their bytes are
+        // preserved, but the original reference city remains available unchanged.
+        const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+            .filter((key): key is string => !!key?.startsWith(CITY_SAVE_PREFIX));
+        for (const key of keys) {
             try {
-                const record = JSON.parse(localStorage.getItem(key) ?? 'null') as BrowserCitySaveSlot;
-                if (record?.id && record.path) slots.push(record);
+                const raw = JSON.parse(localStorage.getItem(key) ?? 'null') as (BrowserCitySaveSlot & { bytes?: string }) | null;
+                if (!raw?.id || !raw.path) continue;
+                let record = raw;
+                const baseId = citySaveId(record.id);
+                if (builtInIds.has(baseId) && record.path === `/cities/${baseId}.cty`) {
+                    let migratedId = `${baseId}-smcity`;
+                    let migratedName = record.name;
+                    if (localStorage.getItem(CITY_SAVE_PREFIX + migratedId)) {
+                        migratedId = `${baseId}-legacy`;
+                        migratedName = `${record.name} (ancienne sauvegarde)`;
+                    }
+                    record = { ...record, id: migratedId, name: migratedName, path: `/cities/${migratedId}.cty` };
+                    localStorage.setItem(CITY_SAVE_PREFIX + migratedId, JSON.stringify(record));
+                    localStorage.removeItem(key);
+                }
+                slots.push({ id: record.id, name: record.name, path: record.path, savedAt: record.savedAt });
             } catch { /* ignore damaged slot */ }
         }
         return slots.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -318,32 +349,30 @@ export class MicropolisSimulator {
         return slot;
     }
 
+    private writeBrowserCitySlot(name: string, id: string): BrowserCitySaveSlot {
+        if (!this.micropolis || !this.micropolisengine) throw new Error('Aucun simulateur disponible.');
+        const path = `/cities/${id}.cty`;
+        const engine = this.micropolis;
+        engine.setCityName(name.trim());
+        engine.saveCityAs(path);
+        engine.setCityName(name.trim());
+        return this.persistCityFile(path, name.trim(), id);
+    }
+
     saveCurrentCityToBrowserSlot(): BrowserCitySaveSlot {
         if (!this.micropolis || !this.micropolisengine || typeof localStorage === 'undefined') throw new Error('Sauvegarde locale indisponible.');
-        let path = String(this.micropolis.cityFileName || this.cityFileName || '');
-        if (!path || !path.endsWith('.cty')) {
-            const id = citySaveId(this.micropolis.cityName || 'scenario');
-            path = `/cities/${id}.cty`;
-        }
-        // saveCity() only asks the frontend to choose a path; saveCityAs() writes synchronously to WASM FS.
-        const displayName = this.micropolis.cityName || citySaveId(path);
-        this.micropolis.setCityName(displayName);
-        this.micropolis.saveCityAs(path);
-        this.micropolis.setCityName(displayName);
-        const id = citySaveId(path);
-        return this.persistCityFile(path, displayName, id);
+        const source = String(this.micropolis.cityFileName || this.cityFileName || this.micropolis.cityName || 'scenario');
+        const id = browserCitySaveId(source);
+        const displayName = this.micropolis.cityName || citySaveId(source).replace(/-smcity$/, '');
+        return this.writeBrowserCitySlot(displayName, id);
     }
 
     saveCityAsBrowserSlot(name: string, overwrite = false): BrowserCitySaveSlot {
         if (!this.micropolis || !this.micropolisengine || typeof localStorage === 'undefined') throw new Error('Sauvegarde locale indisponible.');
-        const id = citySaveId(name);
+        const id = browserCitySaveId(name);
         const key = CITY_SAVE_PREFIX + id;
         if (localStorage.getItem(key) && !overwrite) throw new Error(`Le scénario « ${name} » existe déjà.`);
-        const path = `/cities/${id}.cty`;
-        this.micropolis.setCityName(name.trim());
-        this.micropolis.saveCityAs(path);
-        this.micropolis.setCityName(name.trim());
-        return this.persistCityFile(path, name.trim(), id);
+        return this.writeBrowserCitySlot(name, id);
     }
 
     loadBrowserCitySaveSlot(idOrName: string): boolean {
@@ -371,11 +400,23 @@ export class MicropolisSimulator {
         return loaded;
     }
 
+    private applyReferenceCityStartingBudget(fileName: string) {
+        if (!this.micropolis || !this.micropolisengine) return;
+        const startingConditions = getReferenceCityStartingConditions(fileName);
+        if (!startingConditions) return;
+        // Difficulty and starting finances are scenario-specific configuration.
+        this.micropolis.setGameLevel(this.micropolisengine.GameLevel.LEVEL_MEDIUM);
+        this.micropolis.setFunds(startingConditions.funds);
+        this.micropolis.setCityTax(startingConditions.tax);
+    }
+
     loadDefaultCityOnce() {
 		if (this.micropolis && !this.hasLoadedCity) {
-			this.micropolis.loadCity(this.cityFileName);
+			const loaded = this.micropolis.loadCity(this.cityFileName);
+            if (loaded) this.applyReferenceCityStartingBudget(this.cityFileName);
 			this.hasLoadedCity = true;
 			this.syncMapViews();
+            this.render();
 		}
 	}
 
@@ -386,10 +427,7 @@ export class MicropolisSimulator {
         if (loaded) {
             this.cityFileName = fileName;
             this.hasLoadedCity = true;
-            if (this.editorSavedFunds !== null) {
-                this.editorSavedFunds = this.micropolis.totalFunds;
-                this.micropolis.setFunds(1_000_000_000);
-            }
+            this.applyReferenceCityStartingBudget(fileName);
             this.syncMapViews();
             this.render();
         }
@@ -419,11 +457,6 @@ export class MicropolisSimulator {
         this.micropolis.loadScenario(scenarioValue);
         this.cityFileName = '';
         this.hasLoadedCity = true;
-
-        if (this.editorSavedFunds !== null) {
-            this.editorSavedFunds = this.micropolis.totalFunds;
-            this.micropolis.setFunds(1_000_000_000);
-        }
 
         this.syncMapViews();
         this.render();

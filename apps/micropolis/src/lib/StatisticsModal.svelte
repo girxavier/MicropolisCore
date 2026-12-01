@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
+  import BudgetPanel from '$lib/BudgetPanel.svelte';
 
-  let tab = $state<'statistics'|'cartography'>('statistics');
+  let tab = $state<'statistics'|'cartography'|'budget'>('statistics');
   let selected = $state<Record<string, boolean>>({
     r: true, c: true, i: true, a: true, population: false,
     pollution: false, treasury: false, temperature: false,
@@ -27,10 +28,37 @@
   ] as const;
 
   const open = $derived(micropolisReactive.statisticsModalRequested);
+  const initialTab = $derived(micropolisReactive.statisticsInitialTab);
+  $effect(() => { if (open) tab = initialTab; });
   const rows = $derived(micropolisReactive.monthlyCityHistory);
   const mapField = $derived.by(() => { void micropolisReactive.mapRevision; return micropolisReactive.localClimateTemperatures; });
   const pollutionField = $derived.by(() => { void micropolisReactive.mapRevision; return micropolisReactive.attachedSimulator?.micropolis?.getPollutionMap?.() ?? null; });
   let mapMode = $state<'temperature'|'pollution'>('pollution');
+  let populationRange = $state<'year'|'fiveYears'|'all'>('year');
+  const populationRows = $derived.by(() => {
+    if (populationRange === 'year') return rows.slice(-12);
+    if (populationRange === 'fiveYears') return rows.slice(-60);
+    return rows;
+  });
+
+  function populationChartPoints() {
+    if (!populationRows.length) return '';
+    return populationRows.map((row, index) => populationX(index) + ',' + populationY(row.population)).join(' ');
+  }
+
+  function populationX(index: number) {
+    return populationRows.length <= 1 ? 50 : 6 + index * 88 / (populationRows.length - 1);
+  }
+
+  function populationY(value: number) {
+    const values = populationRows.map(row => row.population);
+    const min = Math.min(...values), max = Math.max(...values);
+    return 38 - ((value - min) / Math.max(1, max - min)) * 30;
+  }
+
+  function populationDate(row: typeof rows[number] | undefined) {
+    return row ? months[row.month] + ' ' + row.year : '—';
+  }
 
   function close() { micropolisReactive.closeStatistics(); }
 
@@ -117,10 +145,40 @@
       <button class="close" aria-label="Fermer" onclick={close}>×</button>
     </header>
     <nav class="tabs">
-      <button class:active={tab==='statistics'} onclick={() => tab='statistics'}>Statistiques · 12 mois</button>
+      <button class:active={tab==='statistics'} onclick={() => tab='statistics'}>Statistiques · historique</button>
       <button class:active={tab==='cartography'} onclick={() => tab='cartography'}>Cartographie</button>
+      <button class:active={tab==='budget'} onclick={() => tab='budget'}>Budget</button>
     </nav>
     {#if tab === 'statistics'}
+      <section class="population-chart" aria-label="Historique de la population">
+        <div class="chart-heading">
+          <strong>Population · évolution mensuelle</strong>
+          <span>{populationRows.length} relevés affichés · {rows.length} conservés</span>
+        </div>
+        <div class="population-controls" aria-label="Période du graphique de population">
+          <button class:active={populationRange==='year'} onclick={() => populationRange='year'}>1 an</button>
+          <button class:active={populationRange==='fiveYears'} onclick={() => populationRange='fiveYears'}>5 ans</button>
+          <button class:active={populationRange==='all'} onclick={() => populationRange='all'}>Tout l’historique</button>
+        </div>
+        {#if populationRows.length}
+          <svg viewBox="0 0 100 44" preserveAspectRatio="none" role="img" aria-label="Évolution de la population au fil des mois">
+            <line x1="6" y1="8" x2="94" y2="8"/><line x1="6" y1="23" x2="94" y2="23"/><line x1="6" y1="38" x2="94" y2="38"/>
+            <polyline points={populationChartPoints()} fill="none" stroke="#f0f0f0" stroke-width="1.25" vector-effect="non-scaling-stroke"/>
+            {#each populationRows as row, index}
+              <circle cx={populationX(index)} cy={populationY(row.population)} r=".85" fill="#f0f0f0">
+                <title>{populationDate(row)} · {Math.round(row.population).toLocaleString('fr-FR')} habitants</title>
+              </circle>
+            {/each}
+          </svg>
+          <div class="population-axis">
+            <span>{populationDate(populationRows[0])}</span>
+            <strong>{Math.round(populationRows[populationRows.length - 1].population).toLocaleString('fr-FR')} habitants</strong>
+            <span>{populationDate(populationRows[populationRows.length - 1])}</span>
+          </div>
+        {:else}
+          <p class="empty">Le graphique se remplira à chaque mise à jour mensuelle. Les nouveaux relevés seront conservés sans limite de 12 mois.</p>
+        {/if}
+      </section>
       <div class="stats-body">
         <aside class="series-list">
           <strong>Indicateurs</strong>
@@ -167,7 +225,7 @@
           {/if}
         </div>
       </div>
-    {:else}
+    {:else if tab === 'cartography'}
       <div class="map-body">
         <h3>Cartes thématiques de la ville</h3>
         <div class="map-switch">
@@ -182,6 +240,8 @@
         </div>
         <div class="map-class-note">Échelle discrète en 9 classes pour renforcer les contrastes.</div>
       </div>
+    {:else}
+      <BudgetPanel />
     {/if}
     <footer><span>Historique mensuel · 12 derniers mois · données détaillées réservées à cette fenêtre</span><button onclick={close}>Fermer</button></footer>
   </div>
@@ -192,6 +252,6 @@
 .stats-window{position:fixed;z-index:46;left:50%;top:50%;transform:translate(-50%,-50%);width:min(980px,94vw);max-height:88vh;overflow:auto;background:#111b27;color:#edf2f7;border:1px solid #536274;border-radius:8px;box-shadow:0 18px 60px #000b;font:13px ui-monospace,monospace}
 header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #394858}h2{font-size:17px;margin:0}header p{margin:4px 0 0;color:#aab8c7}.close{font-size:24px;background:none;border:0;color:inherit;cursor:pointer}
 .tabs{display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid #394858}.tabs button,footer button{background:#26374a;color:inherit;border:1px solid #536274;padding:7px 12px;border-radius:4px;cursor:pointer}.tabs button.active{background:#46617d}
-.stats-body{display:grid;grid-template-columns:230px 1fr;gap:16px;padding:16px}.chart-plot{position:relative}.chart-tooltip{position:absolute;z-index:2;transform:translateX(-50%);max-width:min(300px,90%);padding:7px 10px;border:1px solid #9db4ca;border-radius:4px;background:#07111eeF;color:#fff;font-size:14px;font-weight:700;line-height:1.35;white-space:nowrap;pointer-events:none;box-shadow:0 3px 12px #0009}.series-list{display:flex;flex-direction:column;gap:9px}.series-list label{display:flex;gap:6px;align-items:center;font-size:11px}.series-list small{color:#8fa4b8}.series-list i{width:9px;height:9px;flex:none;border-radius:50%}.chart-heading{display:flex;justify-content:space-between;gap:12px;color:#c5d2df}.chart-heading span,.chart-unit-note{color:#91a5b8;font-size:10px}.chart-unit-note{margin-top:5px;line-height:1.45}svg{width:100%;height:260px;margin-top:12px;background:#0b131d;border:1px solid #334354}svg line{stroke:#334354;stroke-width:.35}svg circle{cursor:crosshair}.month-axis{display:flex;justify-content:space-between;color:#9eb0c2;font-size:10px}.empty{color:#c6a96a;line-height:1.5}.map-body{padding:18px}.map-body h3{margin:0 0 8px}.map-body p{max-width:760px;line-height:1.5;color:#bac7d3}.map-switch{display:flex;gap:8px;margin:10px 0}.map-switch button{background:#26374a;color:inherit;border:1px solid #536274;padding:6px 10px;border-radius:4px;cursor:pointer}.map-switch button.active{background:#46617d}.map-body canvas{display:block;width:min(720px,100%);height:auto;image-rendering:pixelated;border:1px solid #8595a5;background:#28323d}.map-legend{display:flex;justify-content:space-between;width:min(720px,100%);font-size:11px;color:#b9c9d8;margin-top:6px}.map-class-note{margin-top:5px;color:#91a5b8;font-size:10px}footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid #394858;color:#9fb0c0;font-size:10px}
+.population-chart{margin:16px 16px 0;padding:14px;background:#111c29;border:1px solid #394858;border-radius:5px}.population-controls{display:flex;gap:6px;margin-top:9px}.population-controls button{background:#26374a;color:inherit;border:1px solid #536274;padding:5px 10px;border-radius:4px;cursor:pointer;font-size:11px}.population-controls button.active{background:#46617d}.population-chart svg{height:150px}.population-axis{display:flex;justify-content:space-between;gap:8px;color:#91a5b8;font-size:10px}.population-axis strong{color:#f0f0f0}.stats-body{display:grid;grid-template-columns:230px 1fr;gap:16px;padding:16px}.chart-plot{position:relative}.chart-tooltip{position:absolute;z-index:2;transform:translateX(-50%);max-width:min(300px,90%);padding:7px 10px;border:1px solid #9db4ca;border-radius:4px;background:#07111eeF;color:#fff;font-size:14px;font-weight:700;line-height:1.35;white-space:nowrap;pointer-events:none;box-shadow:0 3px 12px #0009}.series-list{display:flex;flex-direction:column;gap:9px}.series-list label{display:flex;gap:6px;align-items:center;font-size:11px}.series-list small{color:#8fa4b8}.series-list i{width:9px;height:9px;flex:none;border-radius:50%}.chart-heading{display:flex;justify-content:space-between;gap:12px;color:#c5d2df}.chart-heading span,.chart-unit-note{color:#91a5b8;font-size:10px}.chart-unit-note{margin-top:5px;line-height:1.45}svg{width:100%;height:260px;margin-top:12px;background:#0b131d;border:1px solid #334354}svg line{stroke:#334354;stroke-width:.35}svg circle{cursor:crosshair}.month-axis{display:flex;justify-content:space-between;color:#9eb0c2;font-size:10px}.empty{color:#c6a96a;line-height:1.5}.map-body{padding:18px}.map-body h3{margin:0 0 8px}.map-body p{max-width:760px;line-height:1.5;color:#bac7d3}.map-switch{display:flex;gap:8px;margin:10px 0}.map-switch button{background:#26374a;color:inherit;border:1px solid #536274;padding:6px 10px;border-radius:4px;cursor:pointer}.map-switch button.active{background:#46617d}.map-body canvas{display:block;width:min(720px,100%);height:auto;image-rendering:pixelated;border:1px solid #8595a5;background:#28323d}.map-legend{display:flex;justify-content:space-between;width:min(720px,100%);font-size:11px;color:#b9c9d8;margin-top:6px}.map-class-note{margin-top:5px;color:#91a5b8;font-size:10px}footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid #394858;color:#9fb0c0;font-size:10px}
 @media(max-width:700px){.stats-body{grid-template-columns:1fr}.series-list{display:grid;grid-template-columns:1fr 1fr}.stats-window{max-height:94vh}.chart-heading{flex-direction:column}}
 </style>

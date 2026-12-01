@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
+  import { browserCitySaveId } from '$lib/MicropolisSimulator';
   import { editorModeState } from '$lib/EditorMode.svelte';
   import catalog from '../../../../content/micropolis/smcity/construction-types.json';
   import { getAgriculturalClimateRule, getConstructionClimateRule, resolveConstructionTypeFromTileId } from '$lib/smcity/constructionCatalog';
@@ -19,6 +20,9 @@
   type CatalogCategory = { id: string; label: string; types?: CatalogRow[]; specializations?: CatalogRow[]; scales?: { id: string; label: string }[]; productionModes?: string[] };
   const categories = (catalog as { categories: CatalogCategory[]; commonProperties: string[] }).categories;
   const commonProperties = (catalog as { commonProperties: string[] }).commonProperties;
+  const referenceCityLabels: Record<string, string> = {
+    marseille: 'Marseille', gap: 'Gap', orleans: 'Orléans', brest: 'Brest', toulouse: 'Toulouse'
+  };
   function defaultClimateIndex(rule: ReturnType<typeof getConstructionClimateRule>): number | null {
     return rule.kind === 'fixed' ? rule.value : rule.kind === 'range' ? (rule.min + rule.max) / 2 : null;
   }
@@ -45,9 +49,14 @@
   let saveSlots = $derived.by(() => {
     void saveSlotsRevision;
     const sim = micropolisReactive.attachedSimulator;
-    const saved = sim?.listBrowserCitySaveSlots() ?? [];
-    const builtIn = micropolisReactive.cityFileNames.map((path) => ({ id: path.split('/').pop()?.replace(/\.cty$/i, '') ?? path, name: path.split('/').pop()?.replace(/\.cty$/i, '') ?? path, path, savedAt: '' }));
-    return Array.from(new Map([...builtIn, ...saved].map((slot) => [slot.id.toLowerCase(), slot])).values());
+    const saved = (sim?.listBrowserCitySaveSlots() ?? []).map((slot) => ({ ...slot, reference: false }));
+    const builtIn = micropolisReactive.cityFileNames.map((path) => {
+      const id = path.split('/').pop()?.replace(/\.cty$/i, '') ?? path;
+      return { id: `reference:${id}`, name: referenceCityLabels[id] ?? id, path, savedAt: '', reference: true };
+    });
+    // Keep immutable bundled references and editable browser saves as separate entries,
+    // even when both deliberately display the same city name.
+    return [...builtIn, ...saved];
   });
   let scenarioId = $derived(micropolisReactive.cityFileName || micropolisReactive.cityName || 'default');
   let queriedTile = $derived(micropolisReactive.zoneStatus.visible ? micropolisReactive.zoneStatus : null);
@@ -144,36 +153,48 @@
 
   function saveCurrentMap(): void {
     try {
-      // Capture before the save changes the simulator's cityFileName.
+      const simulator = micropolisReactive.attachedSimulator;
       const sourceScenarioData = loadScenarioData(scenarioId);
-      const slot = micropolisReactive.attachedSimulator?.saveCurrentCityToBrowserSlot();
+      const sourcePath = simulator?.micropolis?.cityFileName || simulator?.cityFileName || scenarioId;
+      const targetId = browserCitySaveId(sourcePath);
+      const existing = simulator?.listBrowserCitySaveSlots().find((item) => item.id === targetId);
+      if (existing && !confirm(`Remplacer la sauvegarde locale « ${existing.name} » ? La référence intégrée restera intacte.`)) return;
+      const slot = simulator?.saveCurrentCityToBrowserSlot();
       if (!slot) throw new Error('Aucune ville active à sauvegarder.');
       micropolisReactive.syncFromEngine();
-      // Query may have changed scenario data since this panel last rendered.
       scenarioData = { ...sourceScenarioData, scenarioId: slot.id };
       saveScenarioData(scenarioData);
       micropolisReactive.refreshCityClimateIndex();
+      selectedExistingScenario = slot.id;
       saveSlotsRevision += 1;
-      status = `Carte « ${slot.name} » sauvegardée dans ce navigateur.`;
+      status = `Carte « ${slot.name} » sauvegardée dans ce navigateur. La référence d'origine est conservée.`;
     } catch (error) { status = error instanceof Error ? error.message : 'Échec de la sauvegarde.'; }
   }
 
   function saveAsExistingScenario(): void {
     if (!selectedExistingScenario) return;
-    // Keep the active scenario's latest metadata before switching the city name.
+    const simulator = micropolisReactive.attachedSimulator;
     const sourceScenarioData = loadScenarioData(scenarioId);
-    const slot = saveSlots.find((item) => item.id === selectedExistingScenario);
-    const label = slot?.name ?? selectedExistingScenario;
-    if (!confirm(`Remplacer la carte du scénario « ${label} » ?`)) return;
+    const selected = saveSlots.find((item) => item.id === selectedExistingScenario);
+    const label = selected?.name ?? selectedExistingScenario;
+    const targetId = browserCitySaveId(label);
+    const existing = simulator?.listBrowserCitySaveSlots().find((item) => item.id === targetId);
+    const confirmation = selected?.reference
+      ? existing
+        ? `Remplacer la sauvegarde locale « ${label} » ? La référence intégrée restera intacte.`
+        : `Créer une sauvegarde locale nommée « ${label} » ? La référence intégrée restera intacte.`
+      : `Remplacer la sauvegarde locale « ${label} » ?`;
+    if (!confirm(confirmation)) return;
     try {
-      const saved = micropolisReactive.attachedSimulator?.saveCityAsBrowserSlot(label, true);
+      const saved = simulator?.saveCityAsBrowserSlot(label, Boolean(existing));
       if (!saved) throw new Error('Aucun simulateur disponible.');
       micropolisReactive.syncFromEngine();
       scenarioData = { ...sourceScenarioData, scenarioId: saved.id };
       saveScenarioData(scenarioData);
       micropolisReactive.refreshCityClimateIndex();
+      selectedExistingScenario = saved.id;
       saveSlotsRevision += 1;
-      status = `Carte enregistrée sous le scénario « ${saved.name} ».`;
+      status = `Carte enregistrée sous « ${saved.name} ». La référence d'origine est conservée.`;
     } catch (error) { status = error instanceof Error ? error.message : 'Échec de la sauvegarde.'; }
   }
 
@@ -182,14 +203,18 @@
     if (!name) { status = 'Donnez un nom au nouveau scénario.'; return; }
     // Preserve current farm metadata before saveCityAs changes the active scenario ID.
     const sourceScenarioData = loadScenarioData(scenarioId);
-    const id = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'scenario';
-    const exists = saveSlots.some((slot) => slot.id.toLowerCase() === id);
+    const id = browserCitySaveId(name);
+    const exists = saveSlots.some((slot) => !slot.reference && slot.id === id);
     if (exists && !confirm(`Le scénario « ${name} » existe déjà. Le remplacer ?`)) return;
     try {
       const saved = micropolisReactive.attachedSimulator?.saveCityAsBrowserSlot(name, exists);
       if (!saved) throw new Error('Aucun simulateur disponible.');
       micropolisReactive.syncFromEngine();
-      scenarioData = { ...createEmptyScenarioData(saved.id), agriculturalZones: { ...(sourceScenarioData.agriculturalZones ?? {}) } };
+      scenarioData = {
+        ...createEmptyScenarioData(saved.id),
+        agriculturalZones: { ...(sourceScenarioData.agriculturalZones ?? {}) },
+        civicFacilities: { ...(sourceScenarioData.civicFacilities ?? {}) }
+      };
       saveScenarioData(scenarioData);
       micropolisReactive.attachedSimulator?.micropolis?.clearZoneLocks();
       micropolisReactive.refreshCityClimateIndex();
@@ -203,13 +228,20 @@
   function loadSelectedScenario(): void {
     if (!selectedExistingScenario) return;
     try {
-      const loaded = micropolisReactive.attachedSimulator?.loadBrowserCitySaveSlot(selectedExistingScenario);
-      if (!loaded) throw new Error('Cette entrée est un scénario intégré ou aucune sauvegarde locale ne lui est associée.');
+      const selected = saveSlots.find((item) => item.id === selectedExistingScenario);
+      if (!selected) throw new Error('Scénario introuvable.');
+      const simulator = micropolisReactive.attachedSimulator;
+      const loaded = selected.reference
+        ? simulator?.loadCity(selected.path)
+        : simulator?.loadBrowserCitySaveSlot(selected.id);
+      if (!loaded) throw new Error('Impossible de charger cette carte.');
       micropolisReactive.syncFromEngine();
-      scenarioData = loadScenarioData(selectedExistingScenario);
-      loadedScenarioId = selectedExistingScenario;
+      scenarioData = loadScenarioData(selected.reference ? selected.path : selected.id);
+      loadedScenarioId = selected.reference ? selected.path : selected.id;
       micropolisReactive.refreshCityClimateIndex();
-      status = `Scénario « ${selectedExistingScenario} » chargé.`;
+      status = selected.reference
+        ? `Scénario de référence « ${selected.name} » chargé. La référence reste intacte.`
+        : `Sauvegarde locale « ${selected.name} » chargée.`;
     } catch (error) { status = error instanceof Error ? error.message : 'Échec du chargement.'; }
   }
 </script>
@@ -225,16 +257,16 @@
       <button type="button" onclick={exportSave}>Exporter les tables</button>
     </header>
     <section class="save-panel" aria-label="Sauvegarde des scénarios">
-      <div class="save-heading"><strong>SAUVEGARDER LA CARTE</strong><small>La carte .cty et les tables du scénario sont conservées dans ce navigateur.</small></div>
+      <div class="save-heading"><strong>SAUVEGARDER LA CARTE</strong><small>Les sauvegardes locales sont séparées des cinq cartes de référence, qui restent intactes.</small></div>
       <button class="save-primary" type="button" onclick={saveCurrentMap}>Sauvegarder la map en cours</button>
       <div class="save-row">
         <label>Scénario existant
           <select bind:value={selectedExistingScenario}>
             <option value="">Choisir un scénario…</option>
-            {#each saveSlots as slot}<option value={slot.id}>{slot.name}</option>{/each}
+            {#each saveSlots as slot}<option value={slot.id}>{slot.name} — {slot.reference ? 'référence' : 'sauvegarde locale'}</option>{/each}
           </select>
         </label>
-        <div class="save-actions"><button type="button" onclick={saveAsExistingScenario} disabled={!selectedExistingScenario}>Enregistrer sous…</button><button type="button" onclick={loadSelectedScenario} disabled={!selectedExistingScenario || !saveSlots.find((slot) => slot.id === selectedExistingScenario)?.savedAt}>Charger</button></div>
+        <div class="save-actions"><button type="button" onclick={saveAsExistingScenario} disabled={!selectedExistingScenario}>Enregistrer sous…</button><button type="button" onclick={loadSelectedScenario} disabled={!selectedExistingScenario}>Charger</button></div>
       </div>
       <div class="save-row">
         <label>Créer un scénario ex nihilo

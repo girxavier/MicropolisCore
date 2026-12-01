@@ -24,8 +24,10 @@
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
   import { toolState } from '$lib/ToolState.svelte';
   import { editorModeState } from '$lib/EditorMode.svelte';
-  import { resolveEditingTool, resolveDirectBuildingCenterTile, agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, toolCursor, TOOL_BY_SHORTCUT } from '$lib/gameTools';
-  import { createUndeterminedAgriculturalZone, loadScenarioData, removeAgriculturalZone, saveScenarioData, upsertAgriculturalZone } from '$lib/smcity/scenarioData';
+  import { resolveEditingTool, resolveDirectBuildingCenterTile, agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, civicFacilityTypeForTool, findScenarioBuildingAtTile, runToolWithTemporaryEditorFunds, toolCursor, TOOL_BY_SHORTCUT } from '$lib/gameTools';
+  import { createUndeterminedAgriculturalZone, loadScenarioData, removeAgriculturalZone, removeCivicFacility, saveScenarioData, upsertAgriculturalZone, upsertCivicFacility } from '$lib/smcity/scenarioData';
+  import { civicFacilityCatalog } from '$lib/smcity/civicFacilities';
+  import { civicFacilityAtlasCell, civicFacilityMapTileIds } from '$lib/smcity/civicFacilityAtlas';
   import {
     syncViewportScreenScale,
     panToKeepWorldAtScreen,
@@ -48,10 +50,10 @@
   // Map tile IDs are 10-bit values (0–1023); MOP data selects the tileset (0–9).
   // Keeping tileCount and tilesPerSet at 1024 makes the renderer calculate
   // 32 rows per set and select the correct 512×512 block from the atlas.
-  // Nine unused engine tile IDs reserved for agriculture; avoid 841–843 (fountain animation).
-  // MOP values 1–6 identify D0–D5. BIO and conventional parcels deliberately
-  // share the same sprite series: their differences belong to the simulation,
-  // not to a fragile post-render colour filter.
+  // Nine unused engine tile IDs reserved for scenario overlays; avoid 841–843 (fountain animation).
+  // MOP values 1–24 identify crop/stage variants; 25+ identify civic facilities.
+  // BIO and conventional parcels deliberately share the same sprite series:
+  // their differences belong to the simulation, not to a post-render colour filter.
   // In all.png, each crop occupies six adjacent 3×3 groups (D0–D5):
   // columns 3–20; MAR rows 31–33, ELE rows 34–36, CER rows 37–39,
   // and VIT rows 40–42. Rows 32+ continue in the next 512px atlas tileset.
@@ -79,6 +81,17 @@
           };
         }
       }
+    }
+  }
+  // Civic buildings use the next atlas rows after agriculture (row 42), with
+  // one 3×3 group per facility and MOP values 25+ to keep both families distinct.
+  for (const facility of civicFacilityCatalog) {
+    for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) {
+      const cell = civicFacilityAtlasCell(facility.id, dx, dy);
+      if (cell) agricultureTileAliases[`${cell.mopValue}:${cell.mapTileId}`] = {
+        tileId: cell.atlasTileId,
+        tileSet: cell.tileSet,
+      };
     }
   }
 
@@ -388,7 +401,7 @@
       const onVis = () => {
         const hidden = document.hidden;
         if (micropolisSimulator) {
-          micropolisSimulator.setPaused(hidden);
+          micropolisSimulator.setPaused(hidden || editorModeState.active);
         }
         if (!hidden) requestAnimationFrame(() => { resizeCanvas(); render(); });
       };
@@ -456,6 +469,21 @@
               : zone.specialization === 'VIT' ? 18 : 0;
           mop[index] = zone.level + 1 + cropOffset;
         }
+      }
+    }
+    // Civic facilities are stored as scenario placements, not native Micropolis
+    // zones. They share the reserved 3×3 map IDs but use MOP 25+ for atlas groups.
+    const civicFacilities = Object.values(loadScenarioData(scenarioId).civicFacilities ?? {});
+    for (const facility of civicFacilities) {
+      const left = facility.x - 1;
+      const top = facility.y - 1;
+      if (left < 0 || top < 0 || left + 3 > engine.WORLD_W || top + 3 > engine.WORLD_H) continue;
+      for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) {
+        const cell = civicFacilityAtlasCell(facility.typeId, dx, dy);
+        if (!cell) continue;
+        const index = (left + dx) * engine.WORLD_H + top + dy;
+        map[index] = cell.mapTileId;
+        mop[index] = cell.mopValue;
       }
     }
   }
@@ -579,18 +607,36 @@
     const mapBefore = micropolisReactive.memory.mapU16;
     const before = mapBefore ? new Uint16Array(mapBefore) : null;
     const fundsBefore = micropolis.totalFunds;
+    const runEngineTool = (run: () => { value: number } | number) =>
+      runToolWithTemporaryEditorFunds(editorModeState.active, micropolis.totalFunds, (funds) => micropolis.setFunds(funds), run);
     const agriculturalLevel = agriculturalLevelForTool(toolState.activeToolId);
     const agriculturalProductionMode = agriculturalProductionModeForTool(toolState.activeToolId);
     const agriculturalSpecialization = agriculturalSpecializationForTool(toolState.activeToolId);
+    const civicFacilityType = civicFacilityTypeForTool(toolState.activeToolId);
     const agriculturalScenarioId = micropolisReactive.cityFileName || micropolisReactive.cityName || 'default';
     const agriculturalDataBefore = loadScenarioData(agriculturalScenarioId);
     const directBuildingCenter = editorModeState.active
       ? resolveDirectBuildingCenterTile(eng, toolState.activeToolId)
       : null;
+    const isDemolitionTool = toolState.activeToolId === 'bulldoze' ||
+      (editorModeState.active && toolState.activeToolId === 'clear');
+    const customBuilding = isDemolitionTool
+      ? findScenarioBuildingAtTile(agriculturalDataBefore, tileX, tileY)
+      : null;
     let result: { value: number } | number;
-    if (editorModeState.active && toolState.activeToolId === 'clear') {
+    if (customBuilding) {
+      // Civic facilities and farms are virtual 3×3 scenario placements painted by
+      // the renderer. The native Micropolis bulldozer cannot see those atlas tiles,
+      // so clear the complete underlying footprint; the metadata cleanup below
+      // removes the placement itself and its recurring maintenance costs.
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        micropolisReactive.poke.setTile(customBuilding.x + dx, customBuilding.y + dy, eng.Tiles.DIRT.value);
+      }
+      micropolisReactive.poke.updateMaps();
+      result = eng.ToolResult.TOOLRESULT_OK;
+    } else if (editorModeState.active && toolState.activeToolId === 'clear') {
       // CLEAR removes a whole structure through the engine, then restores the selected cell to bare dirt.
-      micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY);
+      runEngineTool(() => micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY));
       micropolisReactive.poke.setTile(tileX, tileY, eng.Tiles.DIRT.value);
       micropolisReactive.poke.updateMaps();
       result = eng.ToolResult.TOOLRESULT_OK;
@@ -615,7 +661,7 @@
       // Remove a complete existing structure/network when possible; the selected cell
       // is then replaced unconditionally, so the brush works on every map cell.
       if (!isNaturalTerrain) {
-        micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY);
+        runEngineTool(() => micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY));
       }
 
       const tileValue = brush === 'forest'
@@ -633,6 +679,47 @@
         brush === 'forest'
       );
       result = eng.ToolResult.TOOLRESULT_OK;
+    } else if (civicFacilityType !== null) {
+      const left = tileX - 1;
+      const top = tileY - 1;
+      const spec = civicFacilityCatalog.find((facility) => facility.id === civicFacilityType);
+      if (!spec || left < 0 || top < 0 || left + 3 > eng.WORLD_W || top + 3 > eng.WORLD_H) {
+        result = eng.ToolResult.TOOLRESULT_FAILED;
+      } else {
+        const existingAtCenter = agriculturalDataBefore.civicFacilities?.[`${tileX},${tileY}`];
+        let buildable = true;
+        for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) {
+          const tile = micropolis.getTile(left + dx, top + dy) & eng.MapTileBits.LOMASK.value;
+          const isOwnCivicTile = existingAtCenter && civicFacilityMapTileIds.some((reservedId) => reservedId === tile);
+          const isBuildableNaturalGround = tile === eng.Tiles.DIRT.value ||
+            // Match the agricultural placement rule: natural woodland and cleared rubble are valid land.
+            // The interval starts after the water tiles, so rivers/lakes remain protected.
+            (tile >= eng.Tiles.WOODS_LOW.value && tile <= eng.Tiles.LASTRUBBLE.value) ||
+            isOwnCivicTile;
+          if (!isBuildableNaturalGround) buildable = false;
+        }
+        const overlapsAgriculture = Object.values(agriculturalDataBefore.agriculturalZones ?? {}).some((zone) =>
+          Math.abs(zone.x - tileX) < 3 && Math.abs(zone.y - tileY) < 3
+        );
+        const overlapsCivic = Object.values(agriculturalDataBefore.civicFacilities ?? {}).some((facility) =>
+          !(facility.x === tileX && facility.y === tileY) &&
+          Math.abs(facility.x - tileX) < 3 && Math.abs(facility.y - tileY) < 3
+        );
+        const cost = editorModeState.active ? 0 : spec.constructionCost;
+        if (!buildable || overlapsAgriculture || overlapsCivic) result = eng.ToolResult.TOOLRESULT_FAILED;
+        else if (micropolis.totalFunds < cost) result = eng.ToolResult.TOOLRESULT_NO_MONEY;
+        else {
+          for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) {
+            micropolisReactive.poke.setTile(left + dx, top + dy, eng.Tiles.DIRT.value);
+          }
+          saveScenarioData(upsertCivicFacility(agriculturalDataBefore, {
+            id: `${tileX},${tileY}`, typeId: civicFacilityType, x: tileX, y: tileY
+          }));
+          if (cost > 0) micropolisReactive.poke.setFunds(micropolis.totalFunds - cost);
+          micropolisReactive.poke.updateMaps();
+          result = eng.ToolResult.TOOLRESULT_OK;
+        }
+      }
     } else if (agriculturalLevel !== null) {
       const left = tileX - 1;
       const top = tileY - 1;
@@ -688,7 +775,7 @@
         result = eng.ToolResult.TOOLRESULT_FAILED;
       } else {
         // Let the engine bulldozer remove any existing multi-tile structure first.
-        micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY);
+        runEngineTool(() => micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY));
         const bits = eng.MapTileBits;
         const firstTile = directBuildingCenter - 4;
         const isHouseLot = toolState.activeToolId === 'res-houses';
@@ -713,19 +800,21 @@
       }
     } else {
       const tool = resolveEditingTool(eng, toolState.activeToolId);
-      result = micropolisReactive.poke.doTool(tool, tileX, tileY);
+      result = runEngineTool(() => micropolisReactive.poke.doTool(tool, tileX, tileY));
     }
-    if (agriculturalLevel === null && toolState.activeToolId !== 'query') {
+    if (agriculturalLevel === null && civicFacilityType === null && toolState.activeToolId !== 'query') {
       const resultCode = typeof result === 'number' ? result : result.value;
       if (resultCode === eng.ToolResult.TOOLRESULT_OK.value) {
         const affectedZones = Object.values(agriculturalDataBefore.agriculturalZones ?? {}).filter((zone) =>
           Math.abs(zone.x - tileX) <= 1 && Math.abs(zone.y - tileY) <= 1
         );
-        if (affectedZones.length) {
-          let nextData = agriculturalDataBefore;
-          for (const zone of affectedZones) nextData = removeAgriculturalZone(nextData, zone.x, zone.y);
-          saveScenarioData(nextData);
-        }
+        let nextData = agriculturalDataBefore;
+        for (const zone of affectedZones) nextData = removeAgriculturalZone(nextData, zone.x, zone.y);
+        const affectedCivic = Object.values(agriculturalDataBefore.civicFacilities ?? {}).filter((facility) =>
+          Math.abs(facility.x - tileX) <= 1 && Math.abs(facility.y - tileY) <= 1
+        );
+        for (const facility of affectedCivic) nextData = removeCivicFacility(nextData, facility.x, facility.y);
+        if (affectedZones.length || affectedCivic.length) saveScenarioData(nextData);
       }
     }
     const afterMap = micropolisReactive.memory.mapU16;
@@ -733,12 +822,14 @@
     const agriculturalDataAfter = loadScenarioData(agriculturalScenarioId);
     const agriculturalDataChanged =
       JSON.stringify(agriculturalDataBefore.agriculturalZones) !== JSON.stringify(agriculturalDataAfter.agriculturalZones);
+    const civicDataChanged =
+      JSON.stringify(agriculturalDataBefore.civicFacilities ?? {}) !== JSON.stringify(agriculturalDataAfter.civicFacilities ?? {});
     if (before && afterMap) {
       const changes: Array<{ index: number; before: number; after: number }> = [];
       for (let i = 0; i < Math.min(before.length, afterMap.length); i++) {
         if (before[i] !== afterMap[i]) changes.push({ index: i, before: before[i], after: afterMap[i] });
       }
-      if (changes.length || agriculturalDataChanged) {
+      if (changes.length || agriculturalDataChanged || civicDataChanged) {
         const restore = (field: 'before' | 'after') => {
           const live = micropolisReactive.memory.mapU16;
           if (!live) return;
@@ -750,9 +841,10 @@
           micropolisReactive.poke.updateMaps();
           const currentFunds = micropolisReactive.totalFunds;
           micropolisReactive.poke.setFunds(field === 'before' ? currentFunds - fundsDelta : currentFunds + fundsDelta);
-          if (agriculturalDataChanged) {
+          if (agriculturalDataChanged || civicDataChanged) {
             saveScenarioData(field === 'before' ? agriculturalDataBefore : agriculturalDataAfter);
             micropolisReactive.refreshCityClimateIndex();
+            if (civicDataChanged) micropolisReactive.refreshCivicFacilityNeeds();
           }
           simulator.render();
         };
@@ -765,7 +857,9 @@
     }
     const feedback = toolResultMessage(result as { value: number });
     toolState.setLastToolFeedback(feedback);
-    if (editorModeState.active || agriculturalLevel !== null) micropolisReactive.refreshCityClimateIndex();
+    const finalResultCode = typeof result === 'number' ? result : result.value;
+    if (finalResultCode === eng.ToolResult.TOOLRESULT_OK.value) micropolisReactive.refreshCivicFacilityNeeds();
+    if (editorModeState.active || agriculturalLevel !== null || civicFacilityType !== null) micropolisReactive.refreshCityClimateIndex();
     simulator.render();
   }
 
@@ -867,9 +961,8 @@
 
     switch (key) {
 
-      case " ": // space
+      case " ": // Space is deliberately unbound: it must never rotate or mutate map tiles.
         event.preventDefault();
-        void commandBus.dispatchShortcut(shortcutFromKeyboardEvent(event), commandContext(event));
         break;
 
       case "ArrowLeft":
