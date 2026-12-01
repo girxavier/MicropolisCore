@@ -24,7 +24,7 @@
   import { micropolisReactive } from '$lib/MicropolisReactive.svelte';
   import { toolState } from '$lib/ToolState.svelte';
   import { editorModeState } from '$lib/EditorMode.svelte';
-  import { resolveEditingTool, resolveDirectBuildingCenterTile, agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, civicFacilityTypeForTool, findScenarioBuildingAtTile, toolCursor, TOOL_BY_SHORTCUT } from '$lib/gameTools';
+  import { resolveEditingTool, resolveDirectBuildingCenterTile, agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, civicFacilityTypeForTool, findScenarioBuildingAtTile, runToolWithTemporaryEditorFunds, toolCursor, TOOL_BY_SHORTCUT } from '$lib/gameTools';
   import { createUndeterminedAgriculturalZone, loadScenarioData, removeAgriculturalZone, removeCivicFacility, saveScenarioData, upsertAgriculturalZone, upsertCivicFacility } from '$lib/smcity/scenarioData';
   import { civicFacilityCatalog } from '$lib/smcity/civicFacilities';
   import { civicFacilityAtlasCell, civicFacilityMapTileIds } from '$lib/smcity/civicFacilityAtlas';
@@ -607,6 +607,8 @@
     const mapBefore = micropolisReactive.memory.mapU16;
     const before = mapBefore ? new Uint16Array(mapBefore) : null;
     const fundsBefore = micropolis.totalFunds;
+    const runEngineTool = (run: () => { value: number } | number) =>
+      runToolWithTemporaryEditorFunds(editorModeState.active, micropolis.totalFunds, (funds) => micropolis.setFunds(funds), run);
     const agriculturalLevel = agriculturalLevelForTool(toolState.activeToolId);
     const agriculturalProductionMode = agriculturalProductionModeForTool(toolState.activeToolId);
     const agriculturalSpecialization = agriculturalSpecializationForTool(toolState.activeToolId);
@@ -634,7 +636,7 @@
       result = eng.ToolResult.TOOLRESULT_OK;
     } else if (editorModeState.active && toolState.activeToolId === 'clear') {
       // CLEAR removes a whole structure through the engine, then restores the selected cell to bare dirt.
-      micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY);
+      runEngineTool(() => micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY));
       micropolisReactive.poke.setTile(tileX, tileY, eng.Tiles.DIRT.value);
       micropolisReactive.poke.updateMaps();
       result = eng.ToolResult.TOOLRESULT_OK;
@@ -659,7 +661,7 @@
       // Remove a complete existing structure/network when possible; the selected cell
       // is then replaced unconditionally, so the brush works on every map cell.
       if (!isNaturalTerrain) {
-        micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY);
+        runEngineTool(() => micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY));
       }
 
       const tileValue = brush === 'forest'
@@ -773,7 +775,7 @@
         result = eng.ToolResult.TOOLRESULT_FAILED;
       } else {
         // Let the engine bulldozer remove any existing multi-tile structure first.
-        micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY);
+        runEngineTool(() => micropolisReactive.poke.doTool(eng.EditingTool.TOOL_BULLDOZER, tileX, tileY));
         const bits = eng.MapTileBits;
         const firstTile = directBuildingCenter - 4;
         const isHouseLot = toolState.activeToolId === 'res-houses';
@@ -798,7 +800,7 @@
       }
     } else {
       const tool = resolveEditingTool(eng, toolState.activeToolId);
-      result = micropolisReactive.poke.doTool(tool, tileX, tileY);
+      result = runEngineTool(() => micropolisReactive.poke.doTool(tool, tileX, tileY));
     }
     if (agriculturalLevel === null && civicFacilityType === null && toolState.activeToolId !== 'query') {
       const resultCode = typeof result === 'number' ? result : result.value;

@@ -206,6 +206,22 @@ export interface ScenarioBuildingFootprint {
 	y: number;
 }
 
+/** Temporarily grant construction funds for one editor action, then restore the exact treasury. */
+export function runToolWithTemporaryEditorFunds<T>(
+	editorMode: boolean,
+	currentFunds: number,
+	setFunds: (funds: number) => void,
+	run: () => T
+): T {
+	if (!editorMode) return run();
+	setFunds(1_000_000_000);
+	try {
+		return run();
+	} finally {
+		setFunds(currentFunds);
+	}
+}
+
 /** Resolve any clicked tile in a scenario-managed 3×3 building to its placement centre. */
 export function findScenarioBuildingAtTile(
 	data: Pick<ScenarioData, 'agriculturalZones' | 'civicFacilities'>,

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, civicFacilityToolForType, civicFacilityTypeForTool, findScenarioBuildingAtTile, resolveDirectBuildingCenterTile, toolFootprintAtCenter } from './gameTools';
+import { describe, expect, it, vi } from 'vitest';
+import { agriculturalLevelForTool, agriculturalProductionModeForTool, agriculturalSpecializationForTool, civicFacilityToolForType, civicFacilityTypeForTool, findScenarioBuildingAtTile, resolveDirectBuildingCenterTile, runToolWithTemporaryEditorFunds, toolFootprintAtCenter } from './gameTools';
 
 describe('toolFootprintAtCenter', () => {
 	it('1×1 tools sit on the hovered tile', () => {
@@ -102,5 +102,31 @@ describe('scenario-managed building demolition lookup', () => {
 		} as never;
 		expect(findScenarioBuildingAtTile(data, 19, 31)).toEqual({ kind: 'agricultural', x: 20, y: 30 });
 		expect(findScenarioBuildingAtTile(data, 17, 30)).toBeNull();
+	});
+});
+
+
+describe('editor construction funds', () => {
+	it('restores the exact treasury after a free editor construction action', () => {
+		const setFunds = vi.fn();
+		const run = vi.fn(() => 'built');
+		expect(runToolWithTemporaryEditorFunds(true, 125_000, setFunds, run)).toBe('built');
+		expect(run).toHaveBeenCalledOnce();
+		expect(setFunds).toHaveBeenNthCalledWith(1, 1_000_000_000);
+		expect(setFunds).toHaveBeenNthCalledWith(2, 125_000);
+	});
+
+	it('does not alter the treasury or invoke temporary funding in game mode', () => {
+		const setFunds = vi.fn();
+		const run = vi.fn(() => 'built');
+		expect(runToolWithTemporaryEditorFunds(false, 125_000, setFunds, run)).toBe('built');
+		expect(setFunds).not.toHaveBeenCalled();
+	});
+
+	it('restores the treasury even when the native tool fails', () => {
+		const setFunds = vi.fn();
+		const run = vi.fn(() => { throw new Error('tool failed'); });
+		expect(() => runToolWithTemporaryEditorFunds(true, 125_000, setFunds, run)).toThrow('tool failed');
+		expect(setFunds).toHaveBeenLastCalledWith(125_000);
 	});
 });

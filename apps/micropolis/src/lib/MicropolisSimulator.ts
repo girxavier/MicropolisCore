@@ -49,9 +49,11 @@ function citySaveId(value: string): string {
 }
 
 /** Browser saves use a separate WASM path so a user copy never overwrites a bundled reference city. */
+const REFERENCE_CITY_IDS = new Set(['marseille', 'gap', 'orleans', 'brest', 'toulouse']);
+
 export function browserCitySaveId(value: string): string {
     const id = citySaveId(value);
-    return id.endsWith('-smcity') ? id : `${id}-smcity`;
+    return REFERENCE_CITY_IDS.has(id) ? `${id}-smcity` : id;
 }
 function encodeCityBytes(bytes: Uint8Array): string {
     let binary = '';
@@ -94,7 +96,6 @@ export class MicropolisSimulator {
     private disposed: boolean = false;
     private isInitialized: boolean = false;
     private hasLoadedCity: boolean = false;
-    private editorSavedFunds: number | null = null;
     private editorModeActive = false;
     private editorWasPaused = false;
     private renderCallbacks: Set<() => void> = new Set();
@@ -211,11 +212,7 @@ export class MicropolisSimulator {
         if (!this.micropolis) return;
         if (!this.editorModeActive) this.editorWasPaused = this.paused;
         this.editorModeActive = true;
-        if (this.editorSavedFunds === null) this.editorSavedFunds = this.micropolis.totalFunds;
         this.setPaused(true);
-        // Temporary construction allowance only. The real treasury is restored on exit
-        // and is written to scenario saves instead of this editing allowance.
-        this.micropolis.setFunds(1_000_000_000);
     }
 
     /** Restore the real treasury and the pause state that existed before editing. */
@@ -223,10 +220,6 @@ export class MicropolisSimulator {
         if (!this.micropolis) return;
         const wasEditing = this.editorModeActive;
         this.editorModeActive = false;
-        if (this.editorSavedFunds !== null) {
-            this.micropolis.setFunds(this.editorSavedFunds);
-            this.editorSavedFunds = null;
-        }
         if (resumeSimulation) {
             const documentHidden = typeof document !== 'undefined' && document.hidden;
             this.setPaused((wasEditing && this.editorWasPaused) || documentHidden);
@@ -360,17 +353,9 @@ export class MicropolisSimulator {
         if (!this.micropolis || !this.micropolisengine) throw new Error('Aucun simulateur disponible.');
         const path = `/cities/${id}.cty`;
         const engine = this.micropolis;
-        const liveFunds = engine.totalFunds;
-        const realFunds = this.editorSavedFunds;
         engine.setCityName(name.trim());
-        try {
-            // Do not serialize the temporary editor construction allowance into the save.
-            if (realFunds !== null) engine.setFunds(realFunds);
-            engine.saveCityAs(path);
-        } finally {
-            if (realFunds !== null) engine.setFunds(liveFunds);
-            engine.setCityName(name.trim());
-        }
+        engine.saveCityAs(path);
+        engine.setCityName(name.trim());
         return this.persistCityFile(path, name.trim(), id);
     }
 
@@ -409,10 +394,6 @@ export class MicropolisSimulator {
             engine.setCityName(record.name);
             this.cityFileName = record.path;
             this.hasLoadedCity = true;
-            if (this.editorSavedFunds !== null) {
-                this.editorSavedFunds = engine.totalFunds;
-                engine.setFunds(1_000_000_000);
-            }
             this.syncMapViews();
             this.render();
         }
@@ -447,10 +428,6 @@ export class MicropolisSimulator {
             this.cityFileName = fileName;
             this.hasLoadedCity = true;
             this.applyReferenceCityStartingBudget(fileName);
-            if (this.editorSavedFunds !== null) {
-                this.editorSavedFunds = this.micropolis.totalFunds;
-                this.micropolis.setFunds(1_000_000_000);
-            }
             this.syncMapViews();
             this.render();
         }
@@ -480,11 +457,6 @@ export class MicropolisSimulator {
         this.micropolis.loadScenario(scenarioValue);
         this.cityFileName = '';
         this.hasLoadedCity = true;
-
-        if (this.editorSavedFunds !== null) {
-            this.editorSavedFunds = this.micropolis.totalFunds;
-            this.micropolis.setFunds(1_000_000_000);
-        }
 
         this.syncMapViews();
         this.render();

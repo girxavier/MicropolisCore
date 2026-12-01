@@ -21,7 +21,8 @@ describe('MicropolisSimulator editor pause lock', () => {
 
     simulator.enterEditorMode();
     expect(simulator.paused).toBe(true);
-    expect(engine.totalFunds).toBe(1_000_000_000);
+    expect(engine.totalFunds).toBe(250_000);
+    expect(engine.setFunds).not.toHaveBeenCalled();
 
     simulator.setPaused(false);
     simulator.tick();
@@ -33,6 +34,7 @@ describe('MicropolisSimulator editor pause lock', () => {
 
     simulator.exitEditorMode();
     expect(engine.totalFunds).toBe(250_000);
+    expect(engine.setFunds).not.toHaveBeenCalled();
     expect(simulator.paused).toBe(false);
     expect(engine.resume).toHaveBeenCalledOnce();
   });
@@ -56,6 +58,7 @@ describe('browserCitySaveId', () => {
   it('uses a distinct local-save path while remaining stable on repeated saves', () => {
     expect(browserCitySaveId('/cities/orleans.cty')).toBe('orleans-smcity');
     expect(browserCitySaveId('/cities/orleans-smcity.cty')).toBe('orleans-smcity');
+    expect(browserCitySaveId('/cities/my-town.cty')).toBe('my-town');
     expect(browserCitySaveId('Orléans')).toBe('orleans-smcity');
   });
 });
