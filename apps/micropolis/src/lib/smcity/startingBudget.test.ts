@@ -1,13 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { calculateReferenceStartingFunds, isReferenceCityFile, REFERENCE_CITY_STARTING_TAX } from './startingBudget';
+import {
+  getReferenceCityStartingConditions,
+  isReferenceCityFile,
+  REFERENCE_CITY_STARTING_CONDITIONS
+} from './startingBudget';
 
-describe('reference city starting budget', () => {
-  it('gives every reference city the fixed 250,000 € starting treasury', () => {
-    expect(calculateReferenceStartingFunds()).toBe(250_000);
+describe('reference city starting conditions', () => {
+  it('sets each reference scenario treasury independently to 250,000 € for now', () => {
+    expect(REFERENCE_CITY_STARTING_CONDITIONS).toEqual({
+      marseille: { funds: 250_000, tax: 5 },
+      gap: { funds: 250_000, tax: 5 },
+      orleans: { funds: 250_000, tax: 5 },
+      brest: { funds: 250_000, tax: 5 },
+      toulouse: { funds: 250_000, tax: 5 }
+    });
   });
 
-  it('uses the agreed 5% starting tax rate', () => {
-    expect(REFERENCE_CITY_STARTING_TAX).toBe(5);
+  it('returns the correct independent conditions from a scenario filename', () => {
+    expect(getReferenceCityStartingConditions('/cities/orleans.cty')).toEqual({ funds: 250_000, tax: 5 });
+    expect(getReferenceCityStartingConditions('C:\\cities\\TOULOUSE.CTY')).toEqual({ funds: 250_000, tax: 5 });
+    expect(getReferenceCityStartingConditions('/cities/player-save.cty')).toBeNull();
   });
 
   it('recognizes only the five reference city files, regardless of path casing', () => {
